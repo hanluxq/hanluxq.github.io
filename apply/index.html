@@ -60,6 +60,7 @@
       <button class="b primary" data-act="add">添加岗位</button>
       <button class="b" data-act="lib">从公司库添加</button>
       <button class="b" data-act="import">批量导入</button>
+      <button class="b" data-act="bm">从 BOSS / 猎聘收藏</button>
       <input type="search" id="q" placeholder="搜索公司、岗位、城市、备注" aria-label="搜索岗位">
     </div>
     <div id="jobs-table">
@@ -196,6 +197,21 @@ python3 apply/send_mail.py ~/Downloads/outbox-日期.json --send</pre>简历 PDF
     <p id="imp-preview" class="muted"></p>
   </div>
   <footer><span class="grow"></span><button class="b" type="button" data-close>取消</button><button class="b primary" type="button" data-act="imp-go" id="b-imp">导入</button></footer>
+</dialog>
+
+<dialog class="dlg" id="d-bm" aria-labelledby="d-bm-title">
+  <header><h2 id="d-bm-title">从 BOSS 直聘 / 猎聘收藏岗位</h2><button class="x" type="button" data-close aria-label="关闭">×</button></header>
+  <div class="body">
+    <p class="bm-why">BOSS 直聘和猎聘反爬很严，也不允许自动群发，所以不做后台抓取。换个办法：在浏览器书签栏放一个“收藏到工作台”按钮，你在网站上看到合适的岗位时点一下，岗位就收进工作台。用的是你自己正常浏览的页面，不会额外发请求，也不碰你的账号。</p>
+    <ol class="bm-steps">
+      <li>按 <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>B</kbd> 显示书签栏，把下面的绿色按钮拖到书签栏上：<p><a class="b primary bm-link" id="bm-link" href="#" onclick="return false">收藏到工作台</a></p></li>
+      <li><b>岗位详情页</b>点它：岗位名、公司、薪资、JD 一起收进来，弹出确认框，保存后马上能看匹配度。</li>
+      <li><b>搜索结果列表页</b>点它：当前页的岗位一次全部收进岗位池（列表页没有 JD，匹配度按标题估算）。</li>
+      <li>没认出来时，先用鼠标选中岗位描述文字再点，会把选中的文字当 JD。</li>
+    </ol>
+    <p class="muted">收进来的岗位渠道自动标为 BOSS 直聘或猎聘，在“批量投递”里会生成打招呼语，复制后到 App 里发送。</p>
+  </div>
+  <footer><span class="grow"></span><button class="b" type="button" data-close>知道了</button></footer>
 </dialog>
 
 <input type="file" id="file" accept=".json,application/json" hidden>

@@ -115,7 +115,7 @@ def city(names):
     return out
 
 
-def job(company, jid, title, url, cities, desc='', req='', updated='', dept='', kind=''):
+def job(company, jid, title, url, cities, desc='', req='', updated='', dept='', kind='', salary=''):
     jd = clean(desc)
     r = clean(req)
     if r:
@@ -123,6 +123,7 @@ def job(company, jid, title, url, cities, desc='', req='', updated='', dept='', 
     return {
         'id': '%s:%s' % (company, jid), 'title': clean(title), 'url': url, 'cities': city(cities),
         'jd': jd[:JD_LIMIT], 'updated': day(updated), 'dept': clean(dept)[:60], 'kind': kind,
+        **({'salary': salary} if salary else {}),
     }
 
 
@@ -445,12 +446,58 @@ def zhiye(tenant):
     return {'search': search, 'all': True}
 
 
+def wage(lo, hi, unit, months, negotiable):
+    if negotiable or not hi:
+        return '面议'
+    if '年' in (unit or ''):
+        return '%g-%g万/年' % (round(lo / 10000, 1), round(hi / 10000, 1))
+    if '月' in (unit or ''):
+        s = '%g-%gK' % (round(lo / 1000, 1), round(hi / 1000, 1))
+        return s + ('·%d薪' % months if months and months > 12 else '')
+    return '%s-%s%s' % (lo, hi, unit or '')
+
+
+def guopin():
+    """国聘（国资委主办的央企、国企招聘平台）。接口有频率限制，请求之间要停顿。"""
+    api = 'https://gp-api.iguopin.com/api/jobs/v1/list'
+    hd = {'Origin': 'https://www.iguopin.com', 'Referer': 'https://www.iguopin.com/job', 'Device': 'pc', 'Version': '5.0.0'}
+
+    def search(s, kw, company):
+        out = []
+        for page in (1, 2):
+            for attempt in range(3):
+                d = s.call(api, {'page': page, 'page_size': 100, 'keyword': kw, 'nature': ['113Fc6wc']}, hd)
+                if d.get('code') == 200:
+                    break
+                time.sleep(6 * (attempt + 1))  # “当前访问人数过多”
+            else:
+                raise RuntimeError(d.get('msg') or '请求失败')
+            data = d.get('data') or {}
+            items = data.get('list') or []
+            for x in items:
+                info = x.get('company_info') or {}
+                j = job(x.get('company_name') or '国企', x['job_id'], x.get('job_name'),
+                        'https://www.iguopin.com/job/detail?id=%s' % x['job_id'],
+                        [re.split(r'[-/]', a.get('area_cn') or '')[0] for a in (x.get('district_list') or [])],
+                        x.get('contents'), '', x.get('start_time'),
+                        ' / '.join(filter(None, [info.get('nature_cn'), x.get('department_cn')])),
+                        ' '.join(filter(None, [x.get('nature_cn'), x.get('experience_cn')])),
+                        wage(x.get('min_wage') or 0, x.get('max_wage') or 0, x.get('wage_unit_cn'), x.get('months'), x.get('is_negotiable')))
+                j['company'] = x.get('company_name') or '国企'
+                out.append(j)
+            if len(items) < 100 or page * 100 >= (data.get('total') or 0):
+                break
+            time.sleep(2.5)
+        return out
+    return {'search': search, 'pause': 3.0, 'multi_company': True}
+
+
 def fs(slug, path, fetch_all=True):
     base = 'https://%s.jobs.feishu.cn' % slug
     return feishu(base, path, 'saas-career', 6, base + '/' + path + '/position/{id}/detail', fetch_all)
 
 
-BIG, AI, ROBOT, AUTO = '大厂', 'AI 大模型', '具身智能', '自动驾驶'
+BIG, AI, ROBOT, AUTO, SOE = '大厂', 'AI 大模型', '具身智能', '自动驾驶', '国企'
 SOURCES = {
     # 大厂
     'bytedance': ('字节跳动', feishu('https://jobs.bytedance.com', 'society', 'office', 2,
@@ -490,6 +537,9 @@ SOURCES = {
     # 自动驾驶
     'momenta': ('Momenta', fs('momenta', 'talent'), AUTO),
     'ponyai': ('小马智行', fs('ponyai', 'ponyai'), AUTO),
+    # 国企 / 央企
+    'guopin': ('国聘', guopin(), SOE),
+    'cudata': ('联通数字科技', zhiye('cudataintelligence'), SOE),
 }
 
 
@@ -560,7 +610,8 @@ def crawl(key, keywords, rules, cap, log):
         kept = kept[:cap]
         for j in kept:
             j.pop('_rank', None)
-            j['company'] = company
+            if not ad.get('multi_company'):
+                j['company'] = company
             j['source'] = key
             j['group'] = group
         log('%-12s %-6s 抓到 %4d 个，保留 %3d 个，%.0f 秒%s' % (key, company, len(seen), len(kept), time.time() - t0,
@@ -596,7 +647,7 @@ def main(argv=None):
     today = datetime.now(CST).strftime('%Y-%m-%d')
     sources, jobs = [], []
     with concurrent.futures.ThreadPoolExecutor(6) as ex:
-        futs = [ex.submit(crawl, k, cfg['keywords'], rules, cfg['max_per_source'], lambda m: print(m, flush=True)) for k in keys]
+        futs = [ex.submit(crawl, k, cfg['keywords'], rules, (cfg.get('per_source_max') or {}).get(k, cfg['max_per_source']), lambda m: print(m, flush=True)) for k in keys]
         for f in futs:
             src, got = f.result()
             if not src['ok']:

@@ -176,6 +176,12 @@ class FetchJobs(unittest.TestCase):
         self.assertEqual(fj.clean('<p>负责&amp;优化</p><br/>  要求 '), '负责&优化\n要求')
         self.assertEqual(fj.city(['北京市', '北京', '上海市 ', '']), ['北京', '上海'])
 
+    def test_wage(self):
+        self.assertEqual(fj.wage(25000, 45833, '元/月', 12, False), '25-45.8K')
+        self.assertEqual(fj.wage(20000, 30000, '元/月', 14, False), '20-30K·14薪')
+        self.assertEqual(fj.wage(300000, 500000, '元/年', 12, False), '30-50万/年')
+        self.assertEqual(fj.wage(0, 0, '元/月', 12, True), '面议')
+
     def test_moka_city(self):
         self.assertEqual(fj.moka_city({'provinceName': '北京市', 'cityName': '海淀区'}), '北京')
         self.assertEqual(fj.moka_city({'provinceName': '广东省', 'cityName': '南山区'}), '深圳')

@@ -136,6 +136,12 @@ legend{font-weight:700;padding:0;margin-bottom:2px}
 .dlg .check input{display:inline-block;width:16px;margin:0}
 .check small{color:var(--muted);font-weight:400;font-size:12px}
 .check:has(input:disabled){color:var(--muted);cursor:default}
+.bm-why{margin-top:12px;font-size:14px}
+.bm-steps{padding-left:1.3em;margin:12px 0;font-size:14px}
+.bm-steps li{margin:8px 0}
+.bm-steps p{margin:10px 0 4px}
+.bm-link{cursor:grab}
+kbd{font:12px/1 var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fff}
 .import-help{font-size:13px;color:var(--muted);margin-top:12px}
 
 #toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-8px);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(560px,90vw)}

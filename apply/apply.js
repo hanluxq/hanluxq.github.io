@@ -11,10 +11,11 @@
     return null;
   }
   const onPages = location.hostname.endsWith('github.io');
-  const [SKILL_DATA, RES, JOBS] = await Promise.all([
+  const [SKILL_DATA, RES, JOBS, BM] = await Promise.all([
     getJSON(['skills.json']),
     getJSON(['../resume/branches.json']),
-    getJSON(onPages ? [JOBS_URL] : ['jobs.json', JOBS_URL])
+    getJSON(onPages ? [JOBS_URL] : ['jobs.json', JOBS_URL]),
+    fetch('bookmarklet.js').then(r => (r.ok ? r.text() : '')).catch(() => '')
   ]);
   const STATUS = { todo: '待投', sent: '已投', test: '笔试', interview: '面试', offer: 'Offer', closed: '结束' };
   const ORDER = Object.keys(STATUS);
@@ -24,7 +25,7 @@
   const FOCUS_URL = { arch: SITE, search: SITE + '?focus=search', ai: SITE + '?focus=ai' };
   const FIELDS = ['company', 'title', 'city', 'channel', 'url', 'contactName', 'contactEmail', 'focus', 'resumeBranch', 'jd', 'notes', 'nextText', 'nextAt'];
   const PHONE = ['132', '7319', '9712'].join('');
-  const LIB_ALL = [{"group":"互联网","items":[{"name":"快手","url":"https://zhaopin.kuaishou.cn/"},{"name":"京东","url":"https://zhaopin.jd.com/web/job/job_info_list/3"},{"name":"滴滴","url":"https://talent.didiglobal.com/social/list/1"},{"name":"拼多多","url":"https://careers.pddglobalhr.com/jobs"},{"name":"哔哩哔哩","url":"https://jobs.bilibili.com/social/positions"},{"name":"米哈游","url":"https://jobs.mihoyo.com/"},{"name":"华为","url":"https://career.huawei.com/"},{"name":"Shopee","url":"https://careers.shopee.cn/"}]},{"group":"AI 大模型","items":[{"name":"智谱","url":"https://zhipu-ai.jobs.feishu.cn/s/iBugTMGk"}]},{"group":"具身智能","items":[{"name":"傅利叶","url":"https://www.fftai.cn/","note":"官网首页，找“加入我们”"},{"name":"优必选","url":"https://www.ubtrobot.com/cn/","note":"官网首页，找“加入我们”"},{"name":"云深处","url":"https://www.deeprobotics.cn/","note":"官网首页，找“加入我们”"},{"name":"乐聚机器人","url":"https://www.lejurobot.com/","note":"官网首页，找“加入我们”"},{"name":"大疆","url":"https://we.dji.com/zh-CN/social"}]},{"group":"自动驾驶","items":[{"name":"地平线","url":"http://horizon.hotjob.cn/"},{"name":"文远知行","url":"https://www.weride.ai/","note":"官网首页，找“加入我们”"},{"name":"毫末智行","url":"https://www.haomo.ai/","note":"官网首页，找“加入我们”"}]}];
+  const LIB_ALL = [{"group":"互联网","items":[{"name":"快手","url":"https://zhaopin.kuaishou.cn/"},{"name":"京东","url":"https://zhaopin.jd.com/web/job/job_info_list/3"},{"name":"滴滴","url":"https://talent.didiglobal.com/social/list/1"},{"name":"拼多多","url":"https://careers.pddglobalhr.com/jobs"},{"name":"哔哩哔哩","url":"https://jobs.bilibili.com/social/positions"},{"name":"米哈游","url":"https://jobs.mihoyo.com/"},{"name":"华为","url":"https://career.huawei.com/"},{"name":"Shopee","url":"https://careers.shopee.cn/"}]},{"group":"AI 大模型","items":[{"name":"智谱","url":"https://zhipu-ai.jobs.feishu.cn/s/iBugTMGk"}]},{"group":"具身智能","items":[{"name":"傅利叶","url":"https://www.fftai.cn/","note":"官网首页，找“加入我们”"},{"name":"优必选","url":"https://www.ubtrobot.com/cn/","note":"官网首页，找“加入我们”"},{"name":"云深处","url":"https://www.deeprobotics.cn/","note":"官网首页，找“加入我们”"},{"name":"乐聚机器人","url":"https://www.lejurobot.com/","note":"官网首页，找“加入我们”"},{"name":"大疆","url":"https://we.dji.com/zh-CN/social"}]},{"group":"国企 / 金融科技","items":[{"name":"天翼云","url":"https://ctyun.hotjob.cn/"},{"name":"招银网络科技","url":"https://cmbntjob.cmbchina.com/pages/socialRecruit/index.html"},{"name":"建信金科","url":"https://job.ccb.com/"},{"name":"工银科技","url":"https://job.icbc.com.cn/"},{"name":"中国银联","url":"https://join.unionpay.com/"},{"name":"中国电子","url":"https://neitui.cestc.cn/"}]},{"group":"自动驾驶","items":[{"name":"地平线","url":"http://horizon.hotjob.cn/"},{"name":"文远知行","url":"https://www.weride.ai/","note":"官网首页，找“加入我们”"},{"name":"毫末智行","url":"https://www.haomo.ai/","note":"官网首页，找“加入我们”"}]}];
 
   const LIB = LIB_ALL;  // 只放没有公开接口、推荐岗位里抓不到的公司
   // 技能词典与简历同步脚本共用（apply/skills.json）；简历会哪些技能由所选分支决定（resume/branches.json）
@@ -469,7 +470,7 @@
     }
     const P = S.prefs, src = JOBS.sources || [], ok = src.filter(s => s.ok);
     const failed = src.filter(s => !s.ok);
-    $('#rec-status').innerHTML = '每天自动从 <b>' + ok.length + '</b> 家公司官网抓取社招岗位，上次更新 ' + esc(when2(JOBS.generated)) +
+    $('#rec-status').innerHTML = '每天自动从 <b>' + ok.length + '</b> 个招聘渠道抓取社招岗位（覆盖 <b>' + new Set(REC.map(r => r.company)).size + '</b> 家公司），上次更新 ' + esc(when2(JOBS.generated)) +
       '。按简历分支 <b>' + esc(branchOf(null)) + '</b> 计算匹配度。' + (failed.length ? ' <span class="warn-text">' + failed.map(s => esc(s.name)).join('、') + ' 这次没抓到' + (failed.some(s => s.stale) ? '，沿用上次的数据' : '') + '。</span>' : '');
     $('#rec-sources').innerHTML = src.map(s => '<li>' + esc(s.name) + '：' + (s.ok ? s.count + ' 个' + (s.fetched ? '（抓到 ' + s.fetched + ' 个，过滤后保留）' : '') : '失败' + (s.stale ? '，沿用上次 ' + s.count + ' 个' : '') + '，' + esc(s.error || '')) + '</li>').join('') +
       '<li>关键词：' + esc((JOBS.keywords || []).join('、')) + '。改 apply/jobs.config.json 可以调整关键词、公司和过滤规则。</li>';
@@ -481,7 +482,7 @@
     $('#rec-cities').innerHTML = '<button class="chip" data-city="" aria-pressed="' + !P.cities.length + '">不限城市</button>' + topCities.map(c => '<button class="chip" data-city="' + esc(c) + '" aria-pressed="' + P.cities.includes(c) + '">' + esc(c) + '</button>').join('');
     const groups = {};
     REC.forEach(r => { if (r.group) groups[r.group] = (groups[r.group] || 0) + 1; });
-    const gOrder = ['具身智能', 'AI 大模型', '自动驾驶', '大厂'].filter(g => groups[g]);
+    const gOrder = ['具身智能', 'AI 大模型', '自动驾驶', '大厂', '国企'].filter(g => groups[g]);
     $('#rec-groups').innerHTML = '<button class="chip" data-group="all" aria-pressed="' + (P.group === 'all') + '">全部公司</button>' +
       gOrder.map(g => '<button class="chip" data-group="' + esc(g) + '" aria-pressed="' + (P.group === g) + '">' + esc(g) + '<span>' + groups[g] + '</span></button>').join('');
     $('#rec-tracks').innerHTML = [['all', '全部方向']].concat(Object.keys(FOCUS).map(k => [k, FOCUS[k]])).map(([k, n]) => '<button class="chip" data-track="' + k + '" aria-pressed="' + (P.track === k) + '">' + n + '</button>').join('');
@@ -495,7 +496,7 @@
       return '<li class="rec' + (inPool ? ' in' : '') + '" data-id="' + esc(r.id) + '">' +
         '<input type="checkbox" class="pick-rec" aria-label="选择 ' + esc(r.company + ' ' + r.title) + '"' + (recSel.has(r.id) ? ' checked' : '') + (inPool ? ' disabled' : '') + '>' +
         '<div class="rec-main"><a class="rec-title" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' + (isNew(r) ? '<span class="new">新</span>' : '') +
-        '<p class="rec-meta">' + esc(r.company) + (r.group && r.group !== '大厂' ? '<span class="grp">' + esc(r.group) + '</span>' : '') + ' · ' + (r.cities.length ? esc(r.cities.slice(0, 3).join('、')) + (r.cities.length > 3 ? ' 等' : '') : '城市未注明') + (r.updated ? ' · 更新于 ' + esc(r.updated) : '') + (r.dept ? ' · ' + esc(r.dept) : '') + '</p>' +
+        '<p class="rec-meta">' + esc(r.company) + (r.group && r.group !== '大厂' ? '<span class="grp">' + esc(r.group) + '</span>' : '') + ' · ' + (r.cities.length ? esc(r.cities.slice(0, 3).join('、')) + (r.cities.length > 3 ? ' 等' : '') : '城市未注明') + (r.salary ? ' · ' + esc(r.salary) : '') + (r.updated ? ' · 更新于 ' + esc(r.updated) : '') + (r.dept ? ' · ' + esc(r.dept) : '') + '</p>' +
         '<p class="rec-tags">' + a.hits.slice(0, 6).map(t => '<span class="tag ok">' + esc(t) + '</span>').join('') + a.gaps.slice(0, 3).map(t => '<span class="tag gap">缺 ' + esc(t) + '</span>').join('') + '</p>' +
         '<details class="rec-jd"><summary>岗位描述</summary><p>' + esc(r.jd) + '</p></details></div>' +
         '<div class="rec-side"><b class="num">' + (a.score == null ? '—' : a.score + '%') + '</b><span>' + (a.focus ? '突出' + FOCUS[a.focus] : '') + '</span>' +
@@ -630,7 +631,7 @@
     'reset-all': resetAll,
     'rec-add': () => addRecs(false), 'rec-gen': () => addRecs(true), 'rec-clear': () => { recSel.clear(); renderRec(); },
     'rec-more': () => { recLimit += 30; renderRec(); }, 'rec-unhide': () => { S.hidden = []; save(); render(); toast('已恢复全部隐藏的岗位'); },
-    'res-publish': publishBranch, 'to-rec': () => show('rec')
+    'res-publish': publishBranch, bm: openBm, 'to-rec': () => show('rec')
   };
   document.addEventListener('click', e => {
     const close = e.target.closest('[data-close]');
@@ -772,6 +773,41 @@
     }
   });
 
+  // ---------- 从 BOSS / 猎聘收藏（书签工具） ----------
+  function bookmarkletHref() {
+    const home = location.origin + location.pathname;
+    const code = BM.replace(/^\/\/.*\n/, '').replace('__HOME__', home).replace(/\n\s*/g, '');
+    return 'javascript:' + encodeURIComponent(code);
+  }
+  function openBm() {
+    $('#bm-link').href = bookmarkletHref();
+    $('#d-bm').showModal();
+  }
+  function importFromHash() {
+    const m = location.hash.match(/^#add=(.+)$/);
+    if (!m) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    let list;
+    try { list = JSON.parse(decodeURIComponent(m[1])); } catch (e) { toast('收藏的数据解析失败'); return false; }
+    if (!Array.isArray(list) || !list.length) return false;
+    const known = new Set(S.jobs.map(j => j.url).filter(Boolean));
+    const fresh = list.filter(x => x && x.title && !(x.url && known.has(x.url)));
+    const toJob = x => newJob({ company: x.company || '', title: x.title, city: x.city || '', channel: CHANNEL[x.channel] ? x.channel : 'other', url: x.url || '', jd: x.jd || '', notes: x.salary ? '薪资：' + x.salary : '' });
+    if (list.length === 1 && fresh.length === 1) {
+      show('jobs');
+      openJob();
+      const f = $('#f-job'), j = toJob(fresh[0]);
+      FIELDS.forEach(k => { if (j[k]) f.elements[k].value = j[k]; });
+      showAnalysis();
+      toast('确认信息后点“保存”');
+      return true;
+    }
+    fresh.forEach(x => S.jobs.push(toJob(x)));
+    save(); filter = 'active'; show('jobs');
+    toast(fresh.length ? '已收进岗位池 ' + fresh.length + ' 个' + (list.length > fresh.length ? '，跳过 ' + (list.length - fresh.length) + ' 个已收藏的' : '') + '。列表页没有 JD，匹配度按标题估算' : '这些岗位之前都收藏过了');
+    return true;
+  }
+
   const start = location.hash.slice(1);
-  show(['rec', 'jobs', 'batch', 'follow', 'settings'].includes(start) ? start : 'rec');
+  if (!importFromHash()) show(['rec', 'jobs', 'batch', 'follow', 'settings'].includes(start) ? start : 'rec');
 })();
