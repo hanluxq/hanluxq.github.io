@@ -1,0 +1,6 @@
+.DS_Store
+outbox*.json
+sent-log.json
+sent-log.json.tmp
+*.eml
+__pycache__/

@@ -2,839 +2,178 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Aim Trainer - 鼠标定位训练小游戏，Aim Lab 风格，支持计分、等级、连击与命中率统计">
-<title>Aim Trainer · 鼠标定位训练</title>
-<style>
-  :root {
-    --bg: #0a0e1a;
-    --bg2: #101830;
-    --panel: rgba(16, 24, 48, 0.85);
-    --cyan: #00e5ff;
-    --cyan-dim: rgba(0, 229, 255, 0.35);
-    --red: #ff3355;
-    --yellow: #ffd740;
-    --text: #e8f0ff;
-    --text-dim: #8b9bb8;
-    --font-num: 'Orbitron', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    --font-ui: 'Rajdhani', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    background:
-      radial-gradient(ellipse at 50% -20%, rgba(0, 229, 255, 0.08), transparent 60%),
-      var(--bg);
-    color: var(--text);
-    font-family: var(--font-ui);
-    overflow: hidden;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  /* ============ 屏幕切换 ============ */
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; }
-  .hidden { display: none !important; }
-
-  /* ============ 开始 / 结束屏幕 ============ */
-  .center-screen {
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    background:
-      linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    padding: 24px;
-  }
-  .game-title {
-    font-family: var(--font-num);
-    font-size: clamp(36px, 6vw, 64px);
-    font-weight: 900;
-    letter-spacing: 6px;
-    background: linear-gradient(180deg, #fff, var(--cyan));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-shadow: 0 0 40px rgba(0, 229, 255, 0.3);
-    margin-bottom: 8px;
-  }
-  .subtitle { color: var(--text-dim); font-size: 18px; letter-spacing: 4px; margin-bottom: 40px; }
-
-  .diff-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; margin-bottom: 32px; }
-  .diff-card {
-    width: 180px; padding: 20px 16px;
-    background: var(--panel);
-    border: 1px solid rgba(0, 229, 255, 0.2);
-    border-radius: 12px;
-    cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
-  }
-  .diff-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--cyan);
-    box-shadow: 0 8px 32px rgba(0, 229, 255, 0.25);
-  }
-  .diff-card h3 { font-size: 22px; letter-spacing: 3px; margin-bottom: 6px; }
-  .diff-card .time { font-family: var(--font-num); color: var(--cyan); font-size: 26px; }
-  .diff-card .desc { color: var(--text-dim); font-size: 13px; margin-top: 8px; line-height: 1.5; }
-  .diff-card .best { color: var(--yellow); font-size: 13px; margin-top: 8px; font-family: var(--font-num); }
-
-  .howto { color: var(--text-dim); font-size: 14px; line-height: 2; max-width: 520px; }
-  .howto b { color: var(--cyan); font-weight: 600; }
-
-  /* ============ HUD ============ */
-  #hud {
-    height: 72px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 28px;
-    background: var(--panel);
-    border-bottom: 1px solid rgba(0, 229, 255, 0.15);
-    z-index: 10;
-  }
-  .hud-item { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
-  .hud-label { font-size: 11px; letter-spacing: 3px; color: var(--text-dim); }
-  .hud-value { font-family: var(--font-num); font-size: 26px; font-weight: 700; }
-  .hud-value.cyan { color: var(--cyan); }
-  .hud-value.yellow { color: var(--yellow); }
-  .hud-value.red { color: var(--red); }
-  #hud-time.warning { animation: pulse-red 0.5s infinite alternate; }
-  @keyframes pulse-red { from { color: var(--red); } to { color: #fff; } }
-
-  #level-bar-wrap {
-    position: absolute; left: 50%; transform: translateX(-50%);
-    bottom: -3px; width: 300px; height: 3px;
-    background: rgba(255, 255, 255, 0.1); border-radius: 2px; overflow: hidden;
-  }
-  #level-bar { height: 100%; width: 0%; background: var(--cyan); transition: width 0.2s; box-shadow: 0 0 8px var(--cyan); }
-
-  /* ============ 游戏区域 ============ */
-  #arena {
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-    cursor: none;
-    background:
-      linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
-    background-size: 48px 48px;
-  }
-
-  /* 自定义准星 */
-  #crosshair {
-    position: fixed; width: 34px; height: 34px;
-    pointer-events: none; z-index: 100;
-    transform: translate(-50%, -50%);
-    display: none;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ''; position: absolute; background: var(--cyan);
-    box-shadow: 0 0 6px var(--cyan);
-  }
-  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%);
-    clip-path: polygon(0 0, 100% 0, 100% 32%, 0 32%, 0 68%, 100% 68%, 100% 100%, 0 100%); }
-  #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%);
-    clip-path: polygon(0 0, 32% 0, 32% 100%, 0 100%, 68% 0, 100% 0, 100% 100%, 68% 100%); }
-  #crosshair .dot {
-    position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
-    background: var(--red); border-radius: 50%; transform: translate(-50%, -50%);
-    box-shadow: 0 0 6px var(--red);
-  }
-
-  /* ============ 目标 ============ */
-  .target {
-    position: absolute;
-    border-radius: 50%;
-    cursor: none;
-    animation: target-pop 0.12s ease-out;
-    will-change: transform, left, top;
-  }
-  .target .body {
-    position: absolute; inset: 0; border-radius: 50%;
-    background:
-      radial-gradient(circle,
-        #fff 0%, #fff 10%,
-        var(--red) 10%, var(--red) 26%,
-        transparent 26%, transparent 40%,
-        var(--cyan) 40%, var(--cyan) 52%,
-        rgba(0, 229, 255, 0.15) 52%, rgba(0, 229, 255, 0.15) 100%);
-    box-shadow: 0 0 20px var(--cyan-dim), inset 0 0 12px rgba(0, 0, 0, 0.4);
-  }
-  .target .life-ring {
-    position: absolute; inset: -6px; border-radius: 50%;
-    border: 2px solid var(--yellow);
-    opacity: 0.7;
-    animation: shrink linear forwards;
-    pointer-events: none;
-  }
-  @keyframes target-pop {
-    0% { transform: scale(0.3); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
-  }
-  @keyframes shrink { from { transform: scale(1); opacity: 0.8; } to { transform: scale(0.1); opacity: 0; } }
-
-  /* 命中特效 */
-  .hit-ring {
-    position: absolute; border-radius: 50%;
-    border: 3px solid var(--cyan);
-    pointer-events: none; z-index: 5;
-    animation: hit-expand 0.35s ease-out forwards;
-  }
-  @keyframes hit-expand {
-    from { transform: scale(0.5); opacity: 1; }
-    to { transform: scale(2.2); opacity: 0; }
-  }
-  .miss-ripple {
-    position: absolute; border-radius: 50%;
-    border: 2px solid var(--red);
-    pointer-events: none; z-index: 5;
-    animation: hit-expand 0.3s ease-out forwards;
-  }
-  .score-float {
-    position: absolute; pointer-events: none; z-index: 6;
-    font-family: var(--font-num); font-weight: 700; font-size: 20px;
-    color: var(--cyan); text-shadow: 0 0 10px var(--cyan);
-    animation: float-up 0.7s ease-out forwards;
-    transform: translate(-50%, -50%);
-  }
-  .score-float.combo { color: var(--yellow); text-shadow: 0 0 10px var(--yellow); }
-  @keyframes float-up {
-    from { opacity: 1; margin-top: 0; }
-    to { opacity: 0; margin-top: -50px; }
-  }
-
-  /* 升级横幅 */
-  #level-banner {
-    position: absolute; left: 50%; top: 38%;
-    transform: translate(-50%, -50%);
-    font-family: var(--font-num); font-size: 44px; font-weight: 900;
-    letter-spacing: 8px; color: var(--yellow);
-    text-shadow: 0 0 30px var(--yellow);
-    pointer-events: none; z-index: 20;
-    opacity: 0;
-  }
-  #level-banner.show { animation: banner-flash 1s ease-out forwards; }
-  @keyframes banner-flash {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
-    40% { transform: translate(-50%, -50%) scale(1); }
-    80% { opacity: 1; }
-    100% { opacity: 0; }
-  }
-
-  /* 连击提示 */
-  #streak-tip {
-    position: absolute; right: 24px; top: 16px;
-    font-family: var(--font-num); font-size: 22px; font-weight: 700;
-    color: var(--yellow); text-shadow: 0 0 12px var(--yellow);
-    pointer-events: none; z-index: 8;
-    transition: opacity 0.2s;
-  }
-
-  /* 受击红晕 */
-  #damage-flash {
-    position: fixed; inset: 0; pointer-events: none; z-index: 50;
-    box-shadow: inset 0 0 120px rgba(255, 51, 85, 0.55);
-    opacity: 0; transition: opacity 0.1s;
-  }
-
-  /* 暂停遮罩 */
-  #pause-overlay {
-    position: fixed; inset: 0; z-index: 60;
-    background: rgba(10, 14, 26, 0.85);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 20px; backdrop-filter: blur(4px);
-  }
-  #pause-overlay h2 { font-family: var(--font-num); letter-spacing: 6px; font-size: 32px; }
-  .btn {
-    padding: 12px 36px;
-    background: transparent;
-    border: 1px solid var(--cyan);
-    color: var(--cyan);
-    font-family: var(--font-num); font-size: 16px; letter-spacing: 3px;
-    border-radius: 8px; cursor: pointer;
-    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
-  }
-  .btn:hover { background: var(--cyan); color: var(--bg); box-shadow: 0 0 24px var(--cyan-dim); }
-  .btn.danger { border-color: var(--red); color: var(--red); }
-  .btn.danger:hover { background: var(--red); color: #fff; box-shadow: 0 0 24px rgba(255, 51, 85, 0.4); }
-
-  /* ============ 结算 ============ */
-  #over-score {
-    font-family: var(--font-num); font-size: clamp(48px, 9vw, 88px); font-weight: 900;
-    color: var(--cyan); text-shadow: 0 0 40px var(--cyan-dim); line-height: 1.1;
-  }
-  #over-rank {
-    font-family: var(--font-num); font-size: 64px; font-weight: 900;
-    width: 110px; height: 110px; line-height: 110px; text-align: center;
-    border: 3px solid var(--yellow); border-radius: 50%;
-    color: var(--yellow); text-shadow: 0 0 24px var(--yellow);
-    box-shadow: 0 0 40px rgba(255, 215, 64, 0.25), inset 0 0 30px rgba(255, 215, 64, 0.1);
-    margin: 12px 0 20px;
-  }
-  #new-record {
-    color: var(--yellow); font-family: var(--font-num); letter-spacing: 4px;
-    font-size: 18px; margin-bottom: 10px;
-    animation: pulse-red 0.6s infinite alternate;
-  }
-  .stats-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, 140px);
-    gap: 14px; justify-content: center; margin: 18px 0 30px; max-width: 640px;
-  }
-  .stat-cell {
-    background: var(--panel); border: 1px solid rgba(0, 229, 255, 0.15);
-    border-radius: 10px; padding: 14px 8px;
-  }
-  .stat-cell .v { font-family: var(--font-num); font-size: 24px; font-weight: 700; color: var(--cyan); }
-  .stat-cell .k { font-size: 12px; color: var(--text-dim); letter-spacing: 2px; margin-top: 4px; }
-  .btn-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-
-  @media (max-width: 640px) {
-    .hud-item { min-width: 64px; }
-    .hud-value { font-size: 18px; }
-    #level-bar-wrap { width: 180px; }
-  }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>韩璐 · C++ 后端开发工程师</title>
+<meta name="description" content="韩璐，C++ 后端开发工程师。高并发服务架构、搜索召回引擎、AI 工程化。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="韩璐 · C++ 后端开发工程师">
+<meta property="og:description" content="高并发服务架构、搜索召回引擎、AI 工程化。">
+<meta property="og:url" content="https://hanluxq.github.io/">
+<meta property="og:image" content="https://hanluxq.github.io/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hanluxq.github.io/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"韩璐","alternateName":"Lu Han","jobTitle":"C++ 后端开发工程师","worksFor":{"@type":"Organization","name":"腾讯"},"alumniOf":[{"@type":"CollegeOrUniversity","name":"北京工业大学"},{"@type":"CollegeOrUniversity","name":"河北师范大学"}],"email":"mailto:935088241@qq.com","url":"https://hanluxq.github.io/","sameAs":["https://github.com/hanluxq"]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2300694b'/%3E%3Cpath d='M8 25V15a5 5 0 0 1 5-5h9M17 5l6 5-6 5' fill='none' stroke='white' stroke-width='3.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#work">跳到正文</a>
+<header class="top">
+  <a class="brand" href="#top">韩璐</a>
+  <nav aria-label="页面导航">
+    <a href="#work">工作</a><a href="#papers">专利与论文</a><a href="#projects">个人项目</a><a href="#contact">联系</a>
+  </nav>
+</header>
 
-<!-- ============ 开始屏幕 ============ -->
-<div id="start-screen" class="screen center-screen">
-  <div class="game-title">AIM TRAINER</div>
-  <div class="subtitle">鼠 标 定 位 训 练</div>
-
-  <div class="diff-row">
-    <div class="diff-card" data-mode="casual">
-      <h3>休 闲</h3>
-      <div class="time">90s</div>
-      <div class="desc">大目标 · 慢节奏<br>热身找手感</div>
-      <div class="best" id="best-casual">BEST —</div>
-    </div>
-    <div class="diff-card" data-mode="standard">
-      <h3>标 准</h3>
-      <div class="time">60s</div>
-      <div class="desc">标准节奏<br>日常练习</div>
-      <div class="best" id="best-standard">BEST —</div>
-    </div>
-    <div class="diff-card" data-mode="expert">
-      <h3>专 家</h3>
-      <div class="time">45s</div>
-      <div class="desc">小目标 · 高速移动<br>极限挑战</div>
-      <div class="best" id="best-expert">BEST —</div>
+<main id="top">
+<section class="hero" aria-label="简介">
+  <div class="map-wrap">
+    <canvas id="map" aria-label="可交互的路网示意图：点击路口更换终点，点击道路可封路并重新规划"></canvas>
+  </div>
+  <div class="sign">
+    <h1>韩璐</h1>
+    <p class="role">C++ 后端开发工程师</p>
+    <p class="lead" id="lead">在腾讯地图做导航后端：一条主线是高并发服务架构，另一条是搜索召回引擎。</p>
+    <div class="actions">
+      <a class="btn solid" href="resume.pdf">查看简历 PDF</a>
+      <a class="btn" href="mailto:935088241@qq.com">写邮件</a>
+      <a class="btn" href="https://github.com/hanluxq">GitHub</a>
     </div>
   </div>
-
-  <div class="howto">
-    点击随机出现的目标得分，目标会在光环收缩殆尽后 <b>逃逸</b>。<br>
-    每命中 <b>10</b> 次升一级：目标更小、存活更短，<b>Lv.3</b> 起同屏多目标，<b>Lv.4</b> 起目标移动。<br>
-    连击有加分加成，点空或让目标逃逸会中断连击。游戏中按 <b>ESC</b> 暂停。
-  </div>
-</div>
-
-<!-- ============ 游戏屏幕 ============ -->
-<div id="game-screen" class="screen hidden">
-  <div id="hud">
-    <div class="hud-item">
-      <span class="hud-label">SCORE</span>
-      <span class="hud-value cyan" id="hud-score">0</span>
+  <div class="map-panel">
+    <p id="map-status" aria-live="polite">正在规划路线</p>
+    <div class="map-tools">
+      <button id="m-dest" type="button">换个终点</button>
+      <button id="m-close" type="button">封掉一段路</button>
+      <button id="m-reset" type="button">恢复</button>
     </div>
-    <div class="hud-item">
-      <span class="hud-label">LEVEL</span>
-      <span class="hud-value yellow" id="hud-level">1</span>
-    </div>
-    <div class="hud-item">
-      <span class="hud-label">TIME</span>
-      <span class="hud-value" id="hud-time">60</span>
-    </div>
-    <div class="hud-item">
-      <span class="hud-label">命中率</span>
-      <span class="hud-value cyan" id="hud-acc">100%</span>
-    </div>
-    <div class="hud-item">
-      <span class="hud-label">连击</span>
-      <span class="hud-value yellow" id="hud-streak">0</span>
-    </div>
-    <div id="level-bar-wrap"><div id="level-bar"></div></div>
+    <p class="map-hint">点路口改终点，点道路封路。路线由页面内的 A* 实时计算。</p>
   </div>
-  <div id="arena">
-    <div id="level-banner">LEVEL UP</div>
-    <div id="streak-tip"></div>
+</section>
+
+<section id="work" class="wrap">
+  <div class="sec-head">
+    <h2>工作</h2>
+    <p>腾讯科技，腾讯地图导航技术中心引擎架构组<br>C++ 后端开发工程师，2024.07 至今</p>
   </div>
-</div>
 
-<div id="crosshair"><div class="dot"></div></div>
-<div id="damage-flash"></div>
+  <div id="tracks">
+  <article class="track" data-track="arch">
+    <h3>高并发服务架构与治理</h3>
+    <div class="case">
+      <div class="case-text">
+        <h4>日志数据管道重构 <span class="tag">Owner，从 0 建设并维护 2 年</span></h4>
+        <p>日均 10 亿条日志既要实时可查，又要低成本存储，还不能打爆消息队列。</p>
+        <ul>
+          <li>从 TAF 手动拼接 JSON 迁移到 tRPC-Cpp（Fiber 协程），改用 JCE 整体反序列化，加字段只需更新协议。</li>
+          <li>按体量分流：小日志以 JSON 直写 Inlong（Pulsar）落 HDFS；大日志用 JCE 二进制加 zlib 压缩落 COS，只回写路径，检索入口不变。</li>
+          <li>版本切换期新老实例混跑，双版本索引表共存并按版本路由，不匹配就直接失败，不做默认兜底。</li>
+        </ul>
+        <p class="result">峰值 1.9 万 QPS 下写入成功率 99.9999%。</p>
+      </div>
+      <figure class="bars" aria-label="重构前后对比">
+        <figcaption>重构前后</figcaption>
+        <div class="bar-group">
+          <p>日均落盘量</p>
+          <div class="bar"><span class="rail"><i style="width:100%"></i></span><b>115 TB</b></div>
+          <div class="bar after"><span class="rail"><i style="width:20%"></i></span><b>23 TB</b></div>
+        </div>
+        <div class="bar-group">
+          <p>机器规模</p>
+          <div class="bar"><span class="rail"><i style="width:100%"></i></span><b>2240 核</b></div>
+          <div class="bar after"><span class="rail"><i style="width:10.7%"></i></span><b>240 核</b></div>
+        </div>
+      </figure>
+    </div>
+    <dl class="items">
+      <div><dt>微服务网关设计与解耦</dt><dd>负责导航接入层与核心调度服务，承载路由分发、并发编排与策略迭代，支撑日均 1 亿+ 请求。主导两个耦合模块拆分为独立服务，用 AB 实验、灰度和一键回滚平稳过渡，零事故。</dd></div>
+      <div><dt>服务可观测与自愈</dt><dd>巡查 Agent 定期采集下游耗时分布与失败率并告警，流控机器人一键隔离异常集群，缩短 MTTR。</dd></div>
+      <div><dt>大日志离线归档</dt><dd>在线 COS 兜底，离线 MR 回灌 HDFS。超过 500KB 的日志丢失率从 100% 降到 0。</dd></div>
+      <div><dt>数据质量主动监测</dt><dd>为“飞线”异常路线定义可度量判据，用旁路协程、采样和告警节流落地，检测失败只跳过，不影响主链路。单日捕获 1464 条异常路线。</dd></div>
+      <div><dt>配置化统一接入</dt><dd>抽象日志接入注册表，新业务接入从改代码变为改配置，已对接 PostSearch 等核心服务。</dd></div>
+    </dl>
+  </article>
 
-<!-- ============ 暂停 ============ -->
-<div id="pause-overlay" class="hidden">
-  <h2>已暂停</h2>
-  <button class="btn" id="btn-resume">继续 (ESC)</button>
-  <button class="btn danger" id="btn-quit">结束本局</button>
-</div>
+  <article class="track" data-track="search">
+    <h3>搜索与召回系统</h3>
+    <dl class="items">
+      <div><dt>基于用户轨迹的召回引擎 <span class="tag">Owner</span></dt><dd>用倒排索引组织海量历史数据，在线按起终点对采样反查，命中后用高置信度真实路径替换原结果，提升复杂场景召回率。第一发明人专利，已受理。</dd></div>
+      <div><dt>伴随路线一致性召回引擎 <span class="tag">Owner</span></dt><dd>针对伴随路线与主路线严重偏离，提出“分歧点回归主线”策略：把出边与回合点压平为一次矩阵批量算路，按绕路比与回归速度加权择优。第一发明人专利，已提交申请。</dd></div>
+      <div><dt>长尾场景专项召回 <span class="tag">Owner</span></dt><dd>覆盖路口难并线、小路劣质调头、交限与封闭路段绕行等 Bad Case，均经回归验证、Case 评估与 AB 实验后上线。</dd></div>
+      <div><dt>粗排收口服务 <span class="tag">模块 Owner</span></dt><dd>在多路召回之上新增统一收口层，提供白名单局部替换、N 召路线拆拼等扩召能力，并支持交规过滤。</dd></div>
+    </dl>
+  </article>
 
-<!-- ============ 结算屏幕 ============ -->
-<div id="over-screen" class="screen center-screen hidden">
-  <div style="letter-spacing:6px;color:var(--text-dim);margin-bottom:6px;">本 局 得 分</div>
-  <div id="over-score">0</div>
-  <div id="new-record" class="hidden">★ 新纪录 ★</div>
-  <div id="over-rank">S</div>
-  <div class="stats-grid">
-    <div class="stat-cell"><div class="v" id="st-hits">0</div><div class="k">命中</div></div>
-    <div class="stat-cell"><div class="v" id="st-acc">0%</div><div class="k">命中率</div></div>
-    <div class="stat-cell"><div class="v" id="st-level">1</div><div class="k">最高等级</div></div>
-    <div class="stat-cell"><div class="v" id="st-streak">0</div><div class="k">最高连击</div></div>
-    <div class="stat-cell"><div class="v" id="st-react">0ms</div><div class="k">平均反应</div></div>
-    <div class="stat-cell"><div class="v" id="st-hps">0</div><div class="k">每秒命中</div></div>
+  <article class="track" data-track="ai">
+    <h3>AI 工程与研发效能</h3>
+    <dl class="items">
+      <div><dt>导航日志分析 MCP Server <span class="tag">Owner</span></dt><dd>单条日志达 118 KB，远超 LLM 上下文窗口。按类型做三级递归字段裁剪，提取结构化摘要与分位统计，再用并发拉取和服务发现缓存解决串行过慢。现在是多个 Agent 的数据底座。</dd></div>
+      <div><dt>领域 Skill 与知识沉淀</dt><dd>沉淀 6 个项目专属 Skill 与日志协议知识库，覆盖日志查询、请求构造、数据搬迁、CI/CD 接入，把隐性排查经验变成 AI 可执行的流程。</dd></div>
+    </dl>
+  </article>
   </div>
-  <div class="btn-row">
-    <button class="btn" id="btn-retry">再来一局</button>
-    <button class="btn danger" id="btn-menu">返回菜单</button>
+
+  <div class="earlier">
+    <h3>实习</h3>
+    <dl class="items">
+      <div><dt>毫末智行科技，C++ 开发</dt><dd>基于 ROS bag 实现端到端链路时延统计工具（CLI 与 C 动态库），被算法和感知团队用于线下回归与版本对比。</dd></div>
+      <div><dt>中船航海科技，软件开发</dt><dd>用 PyTorch 微调 Whisper 模型，完成船舶专业指令语音识别的原型验证。</dd></div>
+    </dl>
   </div>
-</div>
+</section>
 
-<script>
-(function () {
-  'use strict';
+<section id="papers" class="wrap">
+  <div class="sec-head"><h2>专利与论文</h2></div>
+  <ul class="pubs">
+    <li><span class="kind">论文</span><div><a href="https://ieeexplore.ieee.org/document/10260874">Improving Requirements Classification Models Based on Explainable Requirements Concerns</a><p><strong>Lu Han</strong>, QiXiang Zhou, Tong Li。IEEE REW 2023。<a href="https://github.com/hanluxq/modelEvolution">代码</a></p></div></li>
+    <li><span class="kind">论文</span><div><a href="https://ieeexplore.ieee.org/document/10196856">Dealing with Explainability Requirements for Machine Learning Systems</a><p>Tong Li, <strong>Lu Han</strong>。IEEE COMPSAC 2023。</p></div></li>
+    <li><span class="kind">专利</span><div><span class="t">基于用户轨迹的召回方法</span><p>第一发明人，CN 202511495577.9，已受理。</p></div></li>
+    <li><span class="kind">专利</span><div><span class="t">伴随路线一致性召回方法</span><p>第一发明人，已提交申请。</p></div></li>
+    <li><span class="kind">专利</span><div><span class="t">一种为机器学习模型自动推荐可解释性方法的方法</span><p>已公开。</p></div></li>
+  </ul>
+</section>
 
-  /* ================= 配置 ================= */
-  var MODES = {
-    casual:   { time: 90, sizeMul: 1.15, lifeMul: 1.2,  scoreMul: 0.8 },
-    standard: { time: 60, sizeMul: 1.0,  lifeMul: 1.0,  scoreMul: 1.0 },
-    expert:   { time: 45, sizeMul: 0.85, lifeMul: 0.85, scoreMul: 1.3 }
-  };
-  var HITS_PER_LEVEL = 10;
+<section id="projects" class="wrap">
+  <div class="sec-head"><h2>个人项目</h2></div>
+  <div class="projects">
+    <a class="proj" href="aim-trainer/"><h3>Aim Trainer</h3><p>单文件、零依赖的鼠标定位训练游戏。requestAnimationFrame 游戏循环，Web Audio 程序化音效。</p><span>打开游戏</span></a>
+    <a class="proj" href="https://hanluxq.github.io/travel-planner/"><h3>旅行规划器</h3><p>基于腾讯地图实时 POI 搜索，覆盖 32 个城市，按天数和预算生成每日行程。</p><span>在线使用</span></a>
+    <a class="proj" href="https://github.com/hanluxq/cpp-interview-guide"><h3>C++ 面试指南</h3><p>整理 C++ 高频考点和算法模板，HTML 页面，可离线翻阅。</p><span>查看仓库</span></a>
+  </div>
+</section>
 
-  /* ================= 状态 ================= */
-  var state = {
-    running: false, paused: false,
-    mode: 'standard',
-    score: 0, hits: 0, missClicks: 0, escaped: 0,
-    streak: 0, bestStreak: 0,
-    level: 1,
-    timeLeft: 60,
-    reactions: [],
-    targets: [],       // {el, x, y, r, vx, vy, born, lifetime}
-    spawnTimer: 0,
-    lastFrame: 0,
-    pauseStart: 0,
-    rafId: 0
-  };
+<section class="wrap two">
+  <div>
+    <h2>技术栈</h2>
+    <dl class="stack">
+      <div><dt>语言</dt><dd>C / C++（主力，C++17/20/23）、Python（熟练）、Java / Scala（了解）</dd></div>
+      <div><dt>后端架构</dt><dd>微服务网关、路由编排、限流降级、tRPC / TAF、协程、Protobuf / JCE</dd></div>
+      <div><dt>存储与大数据</dt><dd>COS、HDFS、Inlong（Pulsar）、在线离线混合存储</dd></div>
+      <div><dt>性能与工具链</dt><dd>Perf、GDB、Valgrind、火焰图、Bazel、Docker</dd></div>
+      <div><dt>AI / Agent</dt><dd>MCP Server、上下文工程、Agent Skill 与 Rules 设计</dd></div>
+    </dl>
+  </div>
+  <div>
+    <h2>教育</h2>
+    <dl class="stack edu">
+      <div><dt>北京工业大学</dt><dd>硕士，计算机技术，2021.09 至 2024.06<br>研究生一等学业奖学金、励志奖学金</dd></div>
+      <div><dt>河北师范大学</dt><dd>学士，计算机科学与技术，2016.09 至 2020.06<br>蓝桥杯 C++ 省一等奖、国家三等奖</dd></div>
+    </dl>
+  </div>
+</section>
+</main>
 
-  /* ================= DOM ================= */
-  function $(id) { return document.getElementById(id); }
-  var startScreen = $('start-screen'), gameScreen = $('game-screen'), overScreen = $('over-screen');
-  var arena = $('arena'), crosshair = $('crosshair'), damageFlash = $('damage-flash');
-  var pauseOverlay = $('pause-overlay');
-  var hudScore = $('hud-score'), hudLevel = $('hud-level'), hudTime = $('hud-time'),
-      hudAcc = $('hud-acc'), hudStreak = $('hud-streak'), levelBar = $('level-bar');
-  var levelBanner = $('level-banner'), streakTip = $('streak-tip');
-
-  /* ================= 音效 (Web Audio) ================= */
-  var audioCtx = null;
-  function ensureAudio() {
-    if (!audioCtx) {
-      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 无声环境 */ }
-    }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  }
-  function beep(freq, dur, type, vol, slideTo) {
-    if (!audioCtx) return;
-    try {
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = type || 'square';
-      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
-      g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
-    } catch (e) { /* 忽略音频错误 */ }
-  }
-  function sfxHit()     { beep(880, 0.08, 'square', 0.05, 1320); }
-  function sfxMiss()    { beep(160, 0.15, 'sawtooth', 0.05, 90); }
-  function sfxLevelUp() { beep(523, 0.1, 'square', 0.06); setTimeout(function(){ beep(659, 0.1, 'square', 0.06); }, 90); setTimeout(function(){ beep(784, 0.16, 'square', 0.07); }, 180); }
-  function sfxEnd()     { beep(660, 0.15, 'triangle', 0.07, 220); }
-  function sfxEscape()  { beep(300, 0.12, 'sine', 0.04, 150); }
-
-  /* ================= 等级参数 ================= */
-  function levelParams(level) {
-    var m = MODES[state.mode];
-    return {
-      radius:    Math.max(16, (64 - (level - 1) * 5)) * m.sizeMul,
-      lifetime:  Math.max(600, (1650 - (level - 1) * 120)) * m.lifeMul,
-      maxActive: level >= 6 ? 3 : (level >= 3 ? 2 : 1),
-      moveSpeed: level >= 4 ? Math.min(3.4, (level - 3) * 0.6) * (state.mode === 'expert' ? 1.3 : 1) : 0
-    };
-  }
-
-  /* ================= 目标管理 ================= */
-  function spawnTarget() {
-    var p = levelParams(state.level);
-    var rect = arena.getBoundingClientRect();
-    var r = p.radius;
-    if (rect.width < r * 2 + 20 || rect.height < r * 2 + 20) return;
-
-    var x = r + 10 + Math.random() * (rect.width  - 2 * r - 20);
-    var y = r + 10 + Math.random() * (rect.height - 2 * r - 20);
-
-    var el = document.createElement('div');
-    el.className = 'target';
-    el.style.width = el.style.height = (r * 2) + 'px';
-    el.style.left = (x - r) + 'px';
-    el.style.top  = (y - r) + 'px';
-
-    var body = document.createElement('div');
-    body.className = 'body';
-    el.appendChild(body);
-
-    var ring = document.createElement('div');
-    ring.className = 'life-ring';
-    ring.style.animationDuration = p.lifetime + 'ms';
-    el.appendChild(ring);
-
-    var t = {
-      el: el, x: x, y: y, r: r,
-      vx: 0, vy: 0,
-      born: performance.now(),
-      lifetime: p.lifetime
-    };
-
-    if (p.moveSpeed > 0) {
-      var ang = Math.random() * Math.PI * 2;
-      t.vx = Math.cos(ang) * p.moveSpeed;
-      t.vy = Math.sin(ang) * p.moveSpeed;
-    }
-
-    el.addEventListener('pointerdown', function (ev) {
-      ev.stopPropagation();
-      ev.preventDefault();
-      if (!state.running || state.paused) return;
-      onHit(t, ev);
-    });
-
-    arena.appendChild(el);
-    state.targets.push(t);
-  }
-
-  function removeTarget(t) {
-    var i = state.targets.indexOf(t);
-    if (i >= 0) state.targets.splice(i, 1);
-    if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
-  }
-
-  function maintainTargets() {
-    var p = levelParams(state.level);
-    if (state.targets.length < p.maxActive) {
-      spawnTarget();
-    }
-  }
-
-  /* ================= 命中 / 失误 ================= */
-  function onHit(t, ev) {
-    var now = performance.now();
-    var reaction = now - t.born;
-    state.reactions.push(reaction);
-
-    state.hits++;
-    state.streak++;
-    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
-
-    // 计分：基础 + 等级加成 + 小目标加成 + 反应加成，连击乘算
-    var m = MODES[state.mode];
-    var base = 50 + state.level * 10;
-    var sizeBonus = Math.max(0, 70 - t.r);
-    var reactBonus = Math.max(0, Math.round(60 - reaction / 20));
-    var comboMul = 1 + Math.min(state.streak, 20) * 0.05;
-    var pts = Math.round((base + sizeBonus + reactBonus) * comboMul * m.scoreMul);
-    state.score += pts;
-
-    // 特效
-    spawnHitRing(t.x, t.y, t.r);
-    spawnScoreFloat(t.x, t.y, '+' + pts, state.streak >= 5);
-    sfxHit();
-
-    // 升级判定
-    var newLevel = Math.floor(state.hits / HITS_PER_LEVEL) + 1;
-    if (newLevel > state.level) {
-      state.level = newLevel;
-      showLevelBanner();
-      sfxLevelUp();
-    }
-
-    removeTarget(t);
-    setTimeout(function () { if (state.running && !state.paused) maintainTargets(); }, 100);
-    updateHUD();
-  }
-
-  function onMissClick(x, y) {
-    state.missClicks++;
-    state.streak = 0;
-    spawnMissRipple(x, y);
-    flashDamage();
-    sfxMiss();
-    updateHUD();
-  }
-
-  function onEscape(t) {
-    state.escaped++;
-    state.streak = 0;
-    removeTarget(t);
-    sfxEscape();
-    maintainTargets();
-    updateHUD();
-  }
-
-  /* ================= 特效 ================= */
-  function spawnHitRing(x, y, r) {
-    var el = document.createElement('div');
-    el.className = 'hit-ring';
-    var s = r * 2;
-    el.style.width = el.style.height = s + 'px';
-    el.style.left = (x - r) + 'px';
-    el.style.top = (y - r) + 'px';
-    arena.appendChild(el);
-    setTimeout(function () { el.remove(); }, 400);
-  }
-
-  function spawnMissRipple(x, y) {
-    var el = document.createElement('div');
-    el.className = 'miss-ripple';
-    el.style.width = el.style.height = '30px';
-    el.style.left = (x - 15) + 'px';
-    el.style.top = (y - 15) + 'px';
-    arena.appendChild(el);
-    setTimeout(function () { el.remove(); }, 350);
-  }
-
-  function spawnScoreFloat(x, y, text, isCombo) {
-    var el = document.createElement('div');
-    el.className = 'score-float' + (isCombo ? ' combo' : '');
-    el.textContent = text;
-    el.style.left = x + 'px';
-    el.style.top = (y - 20) + 'px';
-    arena.appendChild(el);
-    setTimeout(function () { el.remove(); }, 750);
-  }
-
-  function showLevelBanner() {
-    levelBanner.textContent = 'LEVEL ' + state.level;
-    levelBanner.classList.remove('show');
-    void levelBanner.offsetWidth; // 重启动画
-    levelBanner.classList.add('show');
-  }
-
-  function flashDamage() {
-    damageFlash.style.opacity = '1';
-    setTimeout(function () { damageFlash.style.opacity = '0'; }, 120);
-  }
-
-  /* ================= HUD ================= */
-  function accuracy() {
-    var total = state.hits + state.missClicks + state.escaped;
-    return total === 0 ? 100 : Math.round((state.hits / total) * 100);
-  }
-
-  function updateHUD() {
-    hudScore.textContent = state.score;
-    hudLevel.textContent = state.level;
-    hudAcc.textContent = accuracy() + '%';
-    hudStreak.textContent = state.streak;
-    levelBar.style.width = ((state.hits % HITS_PER_LEVEL) / HITS_PER_LEVEL * 100) + '%';
-    streakTip.textContent = state.streak >= 5 ? state.streak + ' COMBO!' : '';
-  }
-
-  function updateTimeHUD() {
-    var t = Math.max(0, Math.ceil(state.timeLeft));
-    hudTime.textContent = t;
-    if (t <= 10) hudTime.classList.add('warning');
-    else hudTime.classList.remove('warning');
-  }
-
-  /* ================= 游戏循环 ================= */
-  function loop(now) {
-    if (!state.running || state.paused) return;
-    var dt = Math.min(50, now - state.lastFrame);
-    state.lastFrame = now;
-
-    // 倒计时
-    state.timeLeft -= dt / 1000;
-    updateTimeHUD();
-    if (state.timeLeft <= 0) { endGame(); return; }
-
-    // 目标移动与存活检测
-    var rect = arena.getBoundingClientRect();
-    var expired = [];
-    for (var i = 0; i < state.targets.length; i++) {
-      var t = state.targets[i];
-      if (now - t.born > t.lifetime) { expired.push(t); continue; }
-      if (t.vx !== 0 || t.vy !== 0) {
-        t.x += t.vx * dt / 16.7;
-        t.y += t.vy * dt / 16.7;
-        if (t.x < t.r + 4) { t.x = t.r + 4; t.vx = Math.abs(t.vx); }
-        if (t.x > rect.width - t.r - 4) { t.x = rect.width - t.r - 4; t.vx = -Math.abs(t.vx); }
-        if (t.y < t.r + 4) { t.y = t.r + 4; t.vy = Math.abs(t.vy); }
-        if (t.y > rect.height - t.r - 4) { t.y = rect.height - t.r - 4; t.vy = -Math.abs(t.vy); }
-        t.el.style.left = (t.x - t.r) + 'px';
-        t.el.style.top = (t.y - t.r) + 'px';
-      }
-    }
-    for (var j = 0; j < expired.length; j++) onEscape(expired[j]);
-
-    state.rafId = requestAnimationFrame(loop);
-  }
-
-  /* ================= 流程控制 ================= */
-  function startGame(mode) {
-    ensureAudio();
-    state.mode = mode;
-    state.running = true;
-    state.paused = false;
-    state.score = 0; state.hits = 0; state.missClicks = 0; state.escaped = 0;
-    state.streak = 0; state.bestStreak = 0; state.level = 1;
-    state.timeLeft = MODES[mode].time;
-    state.reactions = [];
-    state.targets.forEach(function (t) { if (t.el.parentNode) t.el.parentNode.removeChild(t.el); });
-    state.targets = [];
-
-    // 清空特效残留
-    Array.prototype.forEach.call(arena.querySelectorAll('.hit-ring,.miss-ripple,.score-float'), function (el) { el.remove(); });
-
-    startScreen.classList.add('hidden');
-    overScreen.classList.add('hidden');
-    pauseOverlay.classList.add('hidden');
-    gameScreen.classList.remove('hidden');
-    crosshair.style.display = 'block';
-
-    updateHUD();
-    updateTimeHUD();
-    maintainTargets();
-
-    state.lastFrame = performance.now();
-    state.rafId = requestAnimationFrame(loop);
-  }
-
-  function endGame() {
-    state.running = false;
-    cancelAnimationFrame(state.rafId);
-    sfxEnd();
-    crosshair.style.display = 'none';
-    pauseOverlay.classList.add('hidden');
-
-    // 结算数据
-    var played = MODES[state.mode].time - Math.max(0, state.timeLeft);
-    var acc = accuracy();
-    var avgReact = state.reactions.length
-      ? Math.round(state.reactions.reduce(function (a, b) { return a + b; }, 0) / state.reactions.length)
-      : 0;
-    var hps = played > 0 ? (state.hits / played).toFixed(2) : '0';
-
-    $('over-score').textContent = state.score;
-    $('st-hits').textContent = state.hits;
-    $('st-acc').textContent = acc + '%';
-    $('st-level').textContent = state.level;
-    $('st-streak').textContent = state.bestStreak;
-    $('st-react').textContent = avgReact + 'ms';
-    $('st-hps').textContent = hps;
-
-    // 评级
-    var rank;
-    if (acc >= 90 && avgReact > 0 && avgReact < 420 && state.level >= 5) rank = 'S';
-    else if (acc >= 80 && avgReact < 520 && state.level >= 4) rank = 'A';
-    else if (acc >= 70 && state.level >= 3) rank = 'B';
-    else rank = 'C';
-    $('over-rank').textContent = rank;
-
-    // 最高纪录
-    var key = 'aim_best_' + state.mode;
-    var best = 0;
-    try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { }
-    var recordEl = $('new-record');
-    if (state.score > best && state.score > 0) {
-      try { localStorage.setItem(key, String(state.score)); } catch (e) { }
-      recordEl.classList.remove('hidden');
-      refreshBest();
-    } else {
-      recordEl.classList.add('hidden');
-    }
-
-    gameScreen.classList.add('hidden');
-    overScreen.classList.remove('hidden');
-  }
-
-  function togglePause() {
-    if (!state.running) return;
-    if (state.paused) {
-      // 恢复：补偿暂停时长，避免目标瞬间过期
-      var pausedFor = performance.now() - state.pauseStart;
-      state.targets.forEach(function (t) { t.born += pausedFor; });
-      state.paused = false;
-      pauseOverlay.classList.add('hidden');
-      crosshair.style.display = 'block';
-      state.lastFrame = performance.now();
-      state.rafId = requestAnimationFrame(loop);
-    } else {
-      state.paused = true;
-      state.pauseStart = performance.now();
-      cancelAnimationFrame(state.rafId);
-      pauseOverlay.classList.remove('hidden');
-      crosshair.style.display = 'none';
-    }
-  }
-
-  function backToMenu() {
-    state.running = false;
-    cancelAnimationFrame(state.rafId);
-    crosshair.style.display = 'none';
-    pauseOverlay.classList.add('hidden');
-    gameScreen.classList.add('hidden');
-    overScreen.classList.add('hidden');
-    startScreen.classList.remove('hidden');
-    refreshBest();
-  }
-
-  function refreshBest() {
-    ['casual', 'standard', 'expert'].forEach(function (m) {
-      var best = 0;
-      try { best = parseInt(localStorage.getItem('aim_best_' + m) || '0', 10) || 0; } catch (e) { }
-      $('best-' + m).textContent = best > 0 ? 'BEST ' + best : 'BEST —';
-    });
-  }
-
-  /* ================= 事件绑定 ================= */
-  arena.addEventListener('pointerdown', function (ev) {
-    if (!state.running || state.paused) return;
-    var rect = arena.getBoundingClientRect();
-    onMissClick(ev.clientX - rect.left, ev.clientY - rect.top);
-  });
-
-  document.addEventListener('pointermove', function (ev) {
-    crosshair.style.left = ev.clientX + 'px';
-    crosshair.style.top = ev.clientY + 'px';
-  });
-
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') togglePause();
-  });
-
-  document.addEventListener('contextmenu', function (ev) {
-    if (state.running) ev.preventDefault();
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll('.diff-card'), function (card) {
-    card.addEventListener('click', function () {
-      startGame(card.getAttribute('data-mode'));
-    });
-  });
-
-  $('btn-resume').addEventListener('click', togglePause);
-  $('btn-quit').addEventListener('click', endGame);
-  $('btn-retry').addEventListener('click', function () { startGame(state.mode); });
-  $('btn-menu').addEventListener('click', backToMenu);
-
-  refreshBest();
-})();
-</script>
+<footer id="contact">
+  <div class="wrap foot">
+    <h2>联系</h2>
+    <p><a href="mailto:935088241@qq.com">935088241@qq.com</a></p>
+    <p><button id="phone" type="button">显示电话</button></p>
+    <p><a href="https://github.com/hanluxq">github.com/hanluxq</a></p>
+    <p><a href="resume.pdf">简历 PDF</a></p>
+  </div>
+</footer>
+<script src="main.js"></script>
 </body>
 </html>

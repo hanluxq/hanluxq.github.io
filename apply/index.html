@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>投递工作台 · 韩璐</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2300694b'/%3E%3Cpath d='M8 25V15a5 5 0 0 1 5-5h9M17 5l6 5-6 5' fill='none' stroke='white' stroke-width='3.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="apply.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../">韩璐</a><span class="sep">/</span><strong class="title">投递工作台</strong>
+  <nav class="tabs" role="tablist" aria-label="工作台">
+    <button role="tab" data-tab="jobs" aria-selected="true">岗位池<span id="n-jobs"></span></button>
+    <button role="tab" data-tab="batch" aria-selected="false">批量投递<span id="n-sel"></span></button>
+    <button role="tab" data-tab="follow" aria-selected="false">跟进<span id="n-follow"></span></button>
+    <button role="tab" data-tab="settings" aria-selected="false">设置</button>
+  </nav>
+  <p class="local">数据只存在这个浏览器里，不会上传</p>
+</header>
+
+<main>
+  <div class="notice" id="backup-banner" hidden><span id="backup-msg"></span><button class="b small" data-act="backup">导出备份</button></div>
+
+  <section class="panel" id="tab-jobs">
+    <div class="toolbar">
+      <button class="b primary" data-act="add">添加岗位</button>
+      <button class="b" data-act="lib">从公司库添加</button>
+      <button class="b" data-act="import">批量导入</button>
+      <input type="search" id="q" placeholder="搜索公司、岗位、城市、备注" aria-label="搜索岗位">
+    </div>
+    <div id="jobs-table">
+      <div class="filters" id="filters"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th><input type="checkbox" id="sel-all" aria-label="全选当前列表"></th><th>公司 / 岗位</th><th>渠道</th><th>JD 匹配</th><th>状态</th><th>投递日期</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted none" id="none" hidden>没有符合条件的岗位。</p>
+    </div>
+    <div class="empty" id="empty">
+      <h2>先把想投的公司放进来</h2>
+      <p>可以从公司库一键加入社招入口，也可以贴 JD 新建岗位。工作台会拿 JD 和简历比对，给每个岗位生成邮件、打招呼语和官网自我介绍。</p>
+      <div class="toolbar"><button class="b primary" data-act="lib">从公司库添加</button><button class="b" data-act="add">贴 JD 新建</button><button class="b" data-act="import">从表格批量导入</button></div>
+      <ol class="steps"><li>挑公司，贴 JD，看匹配度和技能缺口</li><li>勾选岗位，一次生成全部投递材料</li><li>邮件交给脚本批量发；官网和招聘 App 逐个打开投递</li><li>在“跟进”里看进展，到期提醒你催一下</li></ol>
+    </div>
+    <div class="selbar" id="selbar" hidden>
+      <span>已选 <b id="sel-n">0</b> 个岗位</span>
+      <button class="b" data-act="clear-sel">取消选择</button>
+      <button class="b primary" data-act="gen">生成投递材料</button>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-batch" hidden>
+    <div class="empty" id="batch-empty">
+      <h2>还没有选中岗位</h2>
+      <p>在岗位池勾选要投的岗位，再点“生成投递材料”。</p>
+      <button class="b primary" data-act="to-jobs">去岗位池</button>
+    </div>
+    <div id="batch-body">
+      <div class="batch-top">
+        <button class="b primary" data-act="open-next" id="b-open-next">打开下一个投递页</button>
+        <button class="b" data-act="outbox" id="b-outbox">导出邮件发件箱</button>
+        <button class="b" data-act="mark-all">全部标记为已投</button>
+      </div>
+      <p id="batch-hint"></p>
+      <details class="box" id="how-mail">
+        <summary>邮件怎么批量发出去</summary>
+        <ol>
+          <li>点“导出邮件发件箱”，得到 <code>outbox-日期.json</code>。只会导出填了邮箱、还没投的岗位。</li>
+          <li>第一次使用时，把邮箱的 SMTP 授权码存进 macOS 钥匙串（不会写进任何文件）：<pre>security add-generic-password -s jobhunt-smtp -a <span id="kc-email"></span> -w</pre></li>
+          <li>在网站仓库目录里预览、发一封给自己检查，再正式发送：<pre>python3 apply/send_mail.py ~/Downloads/outbox-日期.json
+python3 apply/send_mail.py ~/Downloads/outbox-日期.json --test
+python3 apply/send_mail.py ~/Downloads/outbox-日期.json --send</pre>简历 PDF 自动作为附件；每封间隔约 40 秒，每天最多 30 封，避免被判成垃圾邮件。没克隆仓库也可以单独<a href="send_mail.py" download>下载 send_mail.py</a>，用 <code>--resume</code> 指定简历。</li>
+          <li>发完后，在“跟进 → 导入发送结果”里导入同目录的 <code>sent-log.json</code>，岗位会自动变成“已投”。</li>
+        </ol>
+      </details>
+      <details class="box" id="pack" open>
+        <summary>官网填表资料卡</summary>
+        <div id="pack-list"></div>
+      </details>
+      <div class="cards" id="cards"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-follow" hidden>
+    <div class="follow-grid">
+      <div class="section">
+        <h2>进展</h2>
+        <p class="summary" id="summary"></p>
+        <div id="funnel"></div>
+        <div class="row"><button class="b" data-act="import-log">导入发送结果</button><button class="b" data-act="csv">导出 CSV</button></div>
+      </div>
+      <div>
+        <div class="section"><h2>需要跟进</h2><div id="follow-list"></div></div>
+        <div class="section"><h2>接下来</h2><div id="upcoming"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-settings" hidden>
+    <div class="settings">
+      <div>
+        <h2>个人信息</h2>
+        <p class="help">用于邮件署名和发件箱。</p>
+        <div class="prof-grid" id="set-profile"></div>
+        <h2 class="mt">官网填表资料卡</h2>
+        <p class="help">在批量投递页一键复制，省得每个官网重新打一遍。</p>
+        <div id="set-pack"></div>
+        <div class="row"><button class="b small" data-act="add-pack">添加字段</button></div>
+        <h2 class="mt">数据</h2>
+        <p class="help" id="backup-info"></p>
+        <div class="row"><button class="b" data-act="backup">导出备份</button><button class="b" data-act="restore">从备份恢复</button><button class="b danger" data-act="reset-all">清空全部数据</button></div>
+      </div>
+      <div>
+        <h2>模板</h2>
+        <p class="help">可用变量：{公司} {岗位} {称呼} {亮点} {短亮点} {链接} {方向} {年限} {姓名} {电话} {邮箱} {投递日期}。{亮点} 会根据 JD 从简历里挑最相关的 3 条，{链接} 会指向主页上对应的侧重版本。</p>
+        <div id="set-tpl"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog class="dlg" id="d-job" aria-labelledby="d-job-title">
+  <form method="dialog" id="f-job">
+    <header><h2 id="d-job-title">添加岗位</h2><button class="x" value="cancel" formnovalidate aria-label="关闭">×</button></header>
+    <div class="body grid2">
+      <label>公司（必填）<input name="company" required autocomplete="off"></label>
+      <label>岗位<input name="title" placeholder="如：C++ 后端开发工程师" autocomplete="off"></label>
+      <label>城市<input name="city" placeholder="如：北京"></label>
+      <label>渠道<select name="channel"></select></label>
+      <label class="wide">投递链接<input name="url" inputmode="url" placeholder="官网岗位页、BOSS 岗位链接等"></label>
+      <label>联系人<input name="contactName" placeholder="HR 或内推人，如：王老师"></label>
+      <label>联系邮箱<input name="contactEmail" type="email" placeholder="批量发邮件时用"></label>
+      <label class="wide">岗位描述（JD）<textarea name="jd" rows="7" placeholder="把 JD 粘贴进来，会自动比对简历，并决定投递时突出哪条主线"></textarea></label>
+      <div class="wide analysis" id="analysis" aria-live="polite"></div>
+      <label>主页侧重<select name="focus"></select></label>
+      <p class="field-note">决定邮件里的主页链接先展示哪部分经历。</p>
+      <label>下一步<input name="nextText" placeholder="如：二面、HR 面"></label>
+      <label>下一步时间<input name="nextAt" type="datetime-local"></label>
+      <label class="wide">备注<textarea name="notes" rows="2"></textarea></label>
+    </div>
+    <footer><button type="button" class="b danger" data-act="del-job" id="b-del">删除</button><span class="grow"></span><button class="b" value="cancel" formnovalidate>取消</button><button class="b primary" value="save">保存</button></footer>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="d-lib" aria-labelledby="d-lib-title">
+  <header><h2 id="d-lib-title">从公司库添加</h2><button class="x" type="button" data-close aria-label="关闭">×</button></header>
+  <div class="body"><p class="muted">勾选的公司会以“官网”渠道加入岗位池，链接是各家社招入口。具体岗位和 JD 之后再补。</p><div id="lib-list"></div></div>
+  <footer><span class="grow"></span><button class="b" type="button" data-close>取消</button><button class="b primary" type="button" data-act="lib-add">添加选中的公司</button></footer>
+</dialog>
+
+<dialog class="dlg" id="d-import" aria-labelledby="d-imp-title">
+  <header><h2 id="d-imp-title">批量导入</h2><button class="x" type="button" data-close aria-label="关闭">×</button></header>
+  <div class="body">
+    <p class="import-help">每行一个岗位，可以直接从 Excel 复制，也可以用逗号分隔：<code>公司, 岗位, 渠道, 链接或邮箱, 联系人</code>。渠道写 HR邮箱、内推、官网、BOSS、猎聘 都行，后面几列可以空着。</p>
+    <label>内容<textarea id="imp-text" rows="8" placeholder="美团, C++ 后端开发, HR邮箱, hr@example.com, 王老师&#10;快手, 推荐架构工程师, BOSS, https://www.zhipin.com/..."></textarea></label>
+    <p id="imp-preview" class="muted"></p>
+  </div>
+  <footer><span class="grow"></span><button class="b" type="button" data-close>取消</button><button class="b primary" type="button" data-act="imp-go" id="b-imp">导入</button></footer>
+</dialog>
+
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="apply.js"></script>
+</body>
+</html>
