@@ -1,0 +1,41 @@
+name: 抓取岗位
+
+on:
+  schedule:
+    - cron: '7 0 * * *'   # 每天北京时间 8:07
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [apply/jobs.config.json, tools/fetch_jobs.py]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-jobs
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取上一次的数据（抓取失败的公司沿用旧数据）
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/jobs-data/jobs.json" -o /tmp/prev.json || echo '{}' > /tmp/prev.json
+
+      - name: 抓取
+        run: python3 tools/fetch_jobs.py --previous /tmp/prev.json --out /tmp/out/jobs.json
+
+      - name: 发布到 jobs-data 分支（只保留最新一次，不累积历史）
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd /tmp/out
+          git init -q -b jobs-data
+          git add jobs.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "岗位数据 $(date -u +%F)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${REPO}.git" jobs-data

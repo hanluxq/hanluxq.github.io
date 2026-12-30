@@ -4,3 +4,4 @@ sent-log.json
 sent-log.json.tmp
 *.eml
 __pycache__/
+apply/jobs.json

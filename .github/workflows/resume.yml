@@ -1,0 +1,52 @@
+name: 同步简历
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # 每 6 小时
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: '主页公开哪个分支的简历（留空沿用 resume.config.json）'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    paths: [resume.config.json, tools/resume_sync.py, apply/skills.json]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resume-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置简历仓库的只读部署密钥
+        env:
+          KEY: ${{ secrets.RESUME_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::缺少 RESUME_DEPLOY_KEY，见 README 的“简历同步”"; exit 1; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/resume_key
+          chmod 600 ~/.ssh/resume_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: 同步
+        env:
+          BRANCH: ${{ inputs.branch }}
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/resume_key -o IdentitiesOnly=yes
+        run: python3 tools/resume_sync.py --branch "$BRANCH"
+
+      - name: 有变化就提交
+        run: |
+          git add resume.pdf resume/branches.json resume.config.json
+          if git diff --cached --quiet; then echo "简历没有变化"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "同步简历：$(python3 -c 'import json;print(json.load(open("resume.config.json"))["branch"])')"
+          git push -q

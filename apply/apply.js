@@ -1,57 +1,44 @@
 'use strict';
-(() => {
+(async () => {
   const KEY = 'hanlu.jobhunt.v1';
   const SITE = 'https://hanluxq.github.io/';
+  const REPO = 'hanluxq/hanluxq.github.io';
+  const JOBS_URL = 'https://raw.githubusercontent.com/' + REPO + '/jobs-data/jobs.json';
+  async function getJSON(urls) {
+    for (const u of urls) {
+      try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch (e) { /* 试下一个地址 */ }
+    }
+    return null;
+  }
+  const onPages = location.hostname.endsWith('github.io');
+  const [SKILL_DATA, RES, JOBS] = await Promise.all([
+    getJSON(['skills.json']),
+    getJSON(['../resume/branches.json']),
+    getJSON(onPages ? [JOBS_URL] : ['jobs.json', JOBS_URL])
+  ]);
   const STATUS = { todo: '待投', sent: '已投', test: '笔试', interview: '面试', offer: 'Offer', closed: '结束' };
   const ORDER = Object.keys(STATUS);
   const CHANNEL = { email: 'HR 邮箱', referral: '内推', portal: '官网', boss: 'BOSS 直聘', liepin: '猎聘', other: '其他' };
   const MAIL = ['email', 'referral'];
   const FOCUS = { arch: '高并发后台', search: '搜索召回', ai: 'AI 工程化' };
   const FOCUS_URL = { arch: SITE, search: SITE + '?focus=search', ai: SITE + '?focus=ai' };
-  const FIELDS = ['company', 'title', 'city', 'channel', 'url', 'contactName', 'contactEmail', 'focus', 'jd', 'notes', 'nextText', 'nextAt'];
+  const FIELDS = ['company', 'title', 'city', 'channel', 'url', 'contactName', 'contactEmail', 'focus', 'resumeBranch', 'jd', 'notes', 'nextText', 'nextAt'];
   const PHONE = ['132', '7319', '9712'].join('');
-  const LIB = [{"group":"地图与出行","items":[{"name":"阿里巴巴","url":"https://talent.alibaba.com/off-campus/position-list?lang=zh"},{"name":"高德地图","url":"https://talent.amap.com/"},{"name":"百度 / Apollo","url":"https://talent.baidu.com/jobs/social-list"},{"name":"滴滴","url":"https://talent.didiglobal.com/social/list/1"},{"name":"美团","url":"https://zhaopin.meituan.com/web/social"}]},{"group":"互联网","items":[{"name":"字节跳动","url":"https://jobs.bytedance.com/experienced/position"},{"name":"蚂蚁集团","url":"https://talent.antgroup.com/"},{"name":"快手","url":"https://zhaopin.kuaishou.cn/"},{"name":"小红书","url":"https://job.xiaohongshu.com/social/position"},{"name":"京东","url":"https://zhaopin.jd.com/web/job/job_info_list/3"},{"name":"网易","url":"https://hr.163.com/job-list.html"},{"name":"拼多多","url":"https://careers.pddglobalhr.com/jobs"},{"name":"哔哩哔哩","url":"https://jobs.bilibili.com/social/positions"},{"name":"米哈游","url":"https://jobs.mihoyo.com/"},{"name":"小米","url":"https://hr.xiaomi.com/"},{"name":"华为","url":"https://career.huawei.com/"},{"name":"Shopee","url":"https://careers.shopee.cn/"}]},{"group":"自动驾驶与机器人","items":[{"name":"Momenta","url":"https://www.momenta.cn/join.html"},{"name":"小马智行","url":"https://www.pony.ai/careers"},{"name":"理想汽车","url":"https://www.lixiang.com/employ/social.html"},{"name":"大疆","url":"https://we.dji.com/zh-CN/social"},{"name":"文远知行","url":"https://www.weride.ai/","note":"官网首页，找“加入我们”"},{"name":"毫末智行","url":"https://www.haomo.ai/","note":"官网首页，找“加入我们”"},{"name":"蔚来","url":"https://nio.jobs.feishu.cn/"}]},{"group":"AI 大模型","items":[{"name":"月之暗面","url":"https://www.moonshot.cn/","note":"官网首页，找“加入我们”"},{"name":"智谱","url":"https://www.zhipuai.cn/","note":"官网首页，找“加入我们”"},{"name":"MiniMax","url":"https://www.minimaxi.com/","note":"官网首页，找“加入我们”"},{"name":"阶跃星辰","url":"https://www.stepfun.com/","note":"官网首页，找“加入我们”"},{"name":"DeepSeek","url":"https://www.deepseek.com/","note":"官网首页，找“加入我们”"}]}];
+  const LIB_ALL = [{"group":"地图与出行","items":[{"name":"阿里巴巴","url":"https://talent.alibaba.com/off-campus/position-list?lang=zh"},{"name":"高德地图","url":"https://talent.amap.com/"},{"name":"百度 / Apollo","url":"https://talent.baidu.com/jobs/social-list"},{"name":"滴滴","url":"https://talent.didiglobal.com/social/list/1"},{"name":"美团","url":"https://zhaopin.meituan.com/web/social"}]},{"group":"互联网","items":[{"name":"字节跳动","url":"https://jobs.bytedance.com/experienced/position"},{"name":"蚂蚁集团","url":"https://talent.antgroup.com/"},{"name":"快手","url":"https://zhaopin.kuaishou.cn/"},{"name":"小红书","url":"https://job.xiaohongshu.com/social/position"},{"name":"京东","url":"https://zhaopin.jd.com/web/job/job_info_list/3"},{"name":"网易","url":"https://hr.163.com/job-list.html"},{"name":"拼多多","url":"https://careers.pddglobalhr.com/jobs"},{"name":"哔哩哔哩","url":"https://jobs.bilibili.com/social/positions"},{"name":"米哈游","url":"https://jobs.mihoyo.com/"},{"name":"小米","url":"https://hr.xiaomi.com/"},{"name":"华为","url":"https://career.huawei.com/"},{"name":"Shopee","url":"https://careers.shopee.cn/"}]},{"group":"自动驾驶与机器人","items":[{"name":"Momenta","url":"https://www.momenta.cn/join.html"},{"name":"小马智行","url":"https://www.pony.ai/careers"},{"name":"理想汽车","url":"https://www.lixiang.com/employ/social.html"},{"name":"大疆","url":"https://we.dji.com/zh-CN/social"},{"name":"文远知行","url":"https://www.weride.ai/","note":"官网首页，找“加入我们”"},{"name":"毫末智行","url":"https://www.haomo.ai/","note":"官网首页，找“加入我们”"},{"name":"蔚来","url":"https://nio.jobs.feishu.cn/"}]},{"group":"AI 大模型","items":[{"name":"月之暗面","url":"https://www.moonshot.cn/","note":"官网首页，找“加入我们”"},{"name":"智谱","url":"https://www.zhipuai.cn/","note":"官网首页，找“加入我们”"},{"name":"MiniMax","url":"https://www.minimaxi.com/","note":"官网首页，找“加入我们”"},{"name":"阶跃星辰","url":"https://www.stepfun.com/","note":"官网首页，找“加入我们”"},{"name":"DeepSeek","url":"https://www.deepseek.com/","note":"官网首页，找“加入我们”"}]}];
 
-  // [名称, JD 中的写法, 方向, 简历里是否有, 权重]
-  const SKILLS = [
-    ['C++', /c\+\+|\bcpp\b/i, 'core', 1, 3],
-    ['Linux', /linux/i, 'core', 1, 1],
-    ['Python', /python/i, 'core', 1, 1],
-    ['高并发', /高并发|高性能|高可用|海量|大规模|亿级/, 'arch', 1, 2],
-    ['分布式', /分布式/, 'arch', 1, 2],
-    ['微服务 / RPC', /微服务|rpc\b|服务治理|网关/i, 'arch', 1, 2],
-    ['网络编程', /网络编程|\btcp\b|epoll|socket/i, 'arch', 1, 1],
-    ['多线程 / 协程', /多线程|并发编程|协程|coroutine/i, 'arch', 1, 1],
-    ['消息队列', /消息队列|pulsar|kafka|rocketmq/i, 'arch', 1, 1],
-    ['存储', /存储|hdfs/i, 'arch', 1, 1],
-    ['性能优化', /性能优化|性能调优|性能分析|\bperf\b|火焰图|profiling/i, 'arch', 1, 1],
-    ['稳定性 / 可观测', /稳定性|可观测|监控|告警/, 'arch', 1, 1],
-    ['日志 / 数据管道', /日志|数据管道|数据链路|\betl\b/i, 'arch', 1, 1],
-    ['Docker', /docker/i, 'arch', 1, 1],
-    ['搜索', /搜索|检索(?!增强)/, 'search', 1, 2],
-    ['召回 / 排序', /召回|粗排|精排|排序|\brecall\b|ranking/i, 'search', 1, 2],
-    ['倒排索引', /倒排|索引|elasticsearch|lucene/i, 'search', 1, 1],
-    ['地图 / 导航', /地图|导航|路线规划|路径规划|\blbs\b|\bgis\b|位置服务/i, 'search', 1, 2],
-    ['图算法', /最短路|dijkstra|a\*|路网|图算法/i, 'search', 1, 1],
-    ['AI 工程化', /ai ?工程|ai ?infra|aigc|人工智能|\bai\b/i, 'ai', 1, 2],
-    ['大模型', /大模型|\bllm|gpt|语言模型/i, 'ai', 1, 2],
-    ['Agent', /agent|智能体/i, 'ai', 1, 2],
-    ['MCP / 工具调用', /\bmcp\b|function ?call|工具调用/i, 'ai', 1, 1],
-    ['上下文工程 / RAG', /\brag\b|检索增强|上下文|prompt|提示词/i, 'ai', 1, 1],
-    ['机器学习', /机器学习|深度学习|pytorch|machine learning/i, 'ai', 1, 1],
-    ['自动驾驶', /自动驾驶|智驾|智能驾驶|\badas\b|apollo/i, 'auto', 1, 1],
-    ['ROS', /\bros2?\b/i, 'auto', 1, 1],
-    ['Go', /golang|go ?语言|\bgo\b/i, 'core', 0, 1],
-    ['Java', /java(?!script)/i, 'core', 0, 1],
-    ['Rust', /\brust\b/i, 'core', 0, 1],
-    ['Redis', /redis/i, 'arch', 0, 1],
-    ['MySQL / 数据库', /mysql|postgres|数据库|\bsql\b/i, 'arch', 0, 1],
-    ['Kubernetes', /kubernetes|\bk8s\b/i, 'arch', 0, 1],
-    ['Spark / Flink', /spark|flink|\bhive\b|hadoop/i, 'arch', 0, 1],
-    ['推荐系统', /推荐/, 'search', 0, 1],
-    ['CUDA / GPU', /cuda|\bgpu\b|tensorrt|triton/i, 'ai', 0, 1],
-    ['推理服务', /推理服务|推理引擎|模型部署|vllm|serving/i, 'ai', 0, 1]
-  ].map(([label, re, track, have, w]) => ({ label, re, track, have: !!have, w }));
+  const AUTO = new Set(['阿里巴巴', '高德地图', '百度 / Apollo', '美团', '字节跳动', '蚂蚁集团', '小红书', '网易', '小米', '理想汽车', '蔚来']);
+  const LIB = LIB_ALL.map(g => ({ group: g.group, items: g.items.filter(c => !AUTO.has(c.name)) })).filter(g => g.items.length);
+  // 技能词典与简历同步脚本共用（apply/skills.json）；简历会哪些技能由所选分支决定（resume/branches.json）
+  const SKILLS = ((SKILL_DATA && SKILL_DATA.skills) || []).map(s => ({ label: s.label, re: new RegExp(s.pattern, 'i'), track: s.track, w: s.weight }));
+  const BRANCHES = (RES && RES.branches) || [];
+  const haveCache = {};
+  function haveSet(branch) {
+    if (!haveCache[branch]) {
+      const b = BRANCHES.find(x => x.name === branch) || BRANCHES.find(x => x.name === (RES && RES.public_branch));
+      haveCache[branch] = new Set(b ? b.skills : []);
+    }
+    return haveCache[branch];
+  }
 
   const HIGHLIGHTS = [
     { tracks: ['arch'], keys: ['高并发', '分布式', '消息队列', '存储', '性能优化', '日志 / 数据管道', '多线程 / 协程'],
@@ -82,7 +69,7 @@
 
   const TPL_LABEL = { emailSubject: '邮件主题', emailBody: '邮件正文', referralSubject: '内推邮件主题', referralBody: '内推消息', greeting: 'BOSS / 猎聘打招呼', intro: '官网自我介绍', followup: '跟进消息' };
   const DEFAULTS = {
-    profile: { name: '韩璐', phone: PHONE, email: '935088241@qq.com', attachment: '韩璐-C++后端开发-简历.pdf', followDays: 7 },
+    profile: { name: '韩璐', phone: PHONE, email: '935088241@qq.com', attachment: '韩璐-C++后端开发-简历.pdf', followDays: 7, resumeBranch: '' },
     templates: {
       emailSubject: '应聘{岗位}｜{姓名}｜腾讯地图 C++ 后端 {年限}',
       emailBody: '{称呼}您好：\n\n我是{姓名}，2024 年 7 月起在腾讯地图导航技术中心做 C++ 后端开发，想应聘{公司}的{岗位}。和这个岗位相关的经历有：\n\n{亮点}\n\n简历在附件里，更完整的项目说明在我的主页：{链接}\n期待有机会进一步沟通。\n\n{姓名}\n{电话}｜{邮箱}',
@@ -133,22 +120,28 @@
   }
 
   // ---------- JD 分析 ----------
-  function analyze(jd) {
-    const text = jd || '';
+  function analyze(jd, branch) {
+    const text = jd || '', have = haveSet(branch || branchOf(null)), title = text.split('\n')[0];
     const hits = [], gaps = [], tracks = { arch: 0, search: 0, ai: 0, auto: 0 };
     let hw = 0, gw = 0;
     if (text.trim()) SKILLS.forEach(s => {
       if (!s.re.test(text)) return;
-      if (s.have) { hits.push(s.label); hw += s.w; } else { gaps.push(s.label); gw += s.w; }
-      if (s.track in tracks) tracks[s.track] += s.w;
+      if (have.has(s.label)) { hits.push(s.label); hw += s.w; } else { gaps.push(s.label); gw += s.w; }
+      // 标题里出现的技能代表岗位的主方向，加倍计权
+      if (s.track in tracks) tracks[s.track] += s.w * (title && s.re.test(title) ? 3 : 1);
     });
+    const wOf = l => (SKILLS.find(s => s.label === l) || { w: 0 }).w;
+    hits.sort((x, y) => wOf(y) - wOf(x));
+    gaps.sort((x, y) => wOf(y) - wOf(x));
     const n = hits.length + gaps.length;
     // 后台是通用底色：搜索 / AI 方向只要不弱于后台就优先突出
     const best = tracks.ai >= tracks.search ? 'ai' : 'search';
     const focus = !n ? null : tracks[best] > 0 && tracks[best] >= tracks.arch ? best : 'arch';
-    return { hits, gaps, tracks, focus, score: n >= 3 ? Math.round(100 * hw / (hw + gw)) : null };
+    return { hits, gaps, tracks, focus, hw, gw, fit: hw - 0.6 * gw, // 覆盖率 × 证据量：JD 里命中的技能权重不到 14 时按比例打折，避免信息很少的 JD 也是 100%
+      score: n >= 3 ? Math.round(100 * hw / (hw + gw) * Math.min(1, hw / 14)) : null };
   }
-  const analyzeJob = j => analyze((j.title || '') + '\n' + (j.jd || ''));
+  const branchOf = j => (j && j.resumeBranch) || S.profile.resumeBranch || (RES && RES.public_branch) || '';
+  const analyzeJob = j => analyze((j.title || '') + '\n' + (j.jd || ''), branchOf(j));
   const focusOf = (j, a) => (j.focus && j.focus !== 'auto' ? j.focus : a.focus || 'arch');
   function pick(a, focus) {
     const seen = new Set(a.hits.concat(a.gaps));
@@ -183,20 +176,25 @@
       profile: Object.assign({}, DEFAULTS.profile, d.profile),
       templates: Object.assign({}, DEFAULTS.templates, d.templates),
       pack: Array.isArray(d.pack) ? d.pack : DEFAULTS.pack.map(p => Object.assign({}, p)),
-      backupAt: d.backupAt || 0
+      backupAt: d.backupAt || 0,
+      hidden: Array.isArray(d.hidden) ? d.hidden : [],
+      prefs: Object.assign({ cities: [], track: 'all', onlyNew: false, sort: 'fit', company: '' }, d.prefs),
+      visitDay: d.visitDay || '', prevVisitDay: d.prevVisitDay || '',
+      selected: Array.isArray(d.selected) ? d.selected : []
     };
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('保存失败：' + e.message); }
   }
   let S = load();
-  const sel = new Set();
-  let current = 'jobs', filter = 'active', openIdx = 0, fileMode = '', editing = null;
+  const sel = new Set((S.selected || []).filter(id => S.jobs.some(j => j.id === id)));
+  let lastSel = [...sel].join(',');
+  let current = 'rec', filter = 'active', openIdx = 0, fileMode = '', editing = null;
 
   const job = id => S.jobs.find(j => j.id === id);
   const selected = () => S.jobs.filter(j => sel.has(j.id));
   function newJob(o) {
-    return Object.assign({ id: uid(), company: '', title: '', city: '', channel: 'portal', url: '', contactName: '', contactEmail: '', focus: 'auto', jd: '', notes: '', status: 'todo', createdAt: today(), appliedAt: '', nextAt: '', nextText: '', followedAt: '', log: [], draft: null }, o);
+    return Object.assign({ id: uid(), company: '', title: '', city: '', channel: 'portal', url: '', contactName: '', contactEmail: '', focus: 'auto', resumeBranch: '', srcId: '', jd: '', notes: '', status: 'todo', createdAt: today(), appliedAt: '', nextAt: '', nextText: '', followedAt: '', log: [], draft: null }, o);
   }
   function setStatus(j, st, how) {
     if (!j || j.status === st) return;
@@ -238,13 +236,16 @@
     scrollTo(0, 0);
   }
   function render() {
+    const cur = [...sel].join(',');
+    if (cur !== lastSel) { lastSel = cur; S.selected = [...sel]; save(); }
+    $('#n-rec').textContent = newCount() || '';
     $('#n-jobs').textContent = S.jobs.filter(j => j.status !== 'closed').length || '';
     $('#n-sel').textContent = sel.size || '';
     $('#n-follow').textContent = needFollow().length || '';
     const stale = S.jobs.length >= 5 && Date.now() - S.backupAt > 7 * 864e5;
     $('#backup-banner').hidden = !stale;
     if (stale) $('#backup-msg').textContent = '岗位数据只存在本机浏览器，清缓存就会丢。' + (S.backupAt ? '上次备份是 ' + ago(ymd(new Date(S.backupAt))) + ' 天前。' : '还没有备份过。');
-    ({ jobs: renderJobs, batch: renderBatch, follow: renderFollow, settings: renderSettings })[current]();
+    ({ rec: renderRec, jobs: renderJobs, batch: renderBatch, follow: renderFollow, settings: renderSettings })[current]();
   }
 
   // ---------- 岗位池 ----------
@@ -282,19 +283,21 @@
     FIELDS.forEach(k => { f.elements[k].value = j[k] || ''; });
     if (!f.elements.focus.value) f.elements.focus.value = 'auto';
     if (!f.elements.channel.value) f.elements.channel.value = 'portal';
+    f.elements.resumeBranch.innerHTML = branchOptions(true);
+    f.elements.resumeBranch.value = j.resumeBranch || '';
     $('#d-job-title').textContent = id ? '编辑岗位' : '添加岗位';
     $('#b-del').hidden = !id;
     showAnalysis();
     $('#d-job').showModal();
   }
   function showAnalysis() {
-    const f = $('#f-job'), a = analyze(f.elements.title.value + '\n' + f.elements.jd.value), box = $('#analysis');
+    const f = $('#f-job'), br = f.elements.resumeBranch.value || branchOf(null), a = analyze(f.elements.title.value + '\n' + f.elements.jd.value, br), box = $('#analysis');
     if (!a.hits.length && !a.gaps.length) {
       box.innerHTML = '<p class="muted">贴入 JD 后，这里会列出简历命中的技能、JD 要求但简历没有的技能，以及投递时该突出哪条主线。</p>';
       return;
     }
     const fo = f.elements.focus.value !== 'auto' ? f.elements.focus.value : a.focus;
-    box.innerHTML = '<p><b>匹配度 ' + (a.score == null ? '：信息较少' : a.score + '%') + '</b>，建议突出<b>' + FOCUS[fo] + '</b>。</p>' +
+    box.innerHTML = '<p class="muted">按简历分支 ' + esc(br) + ' 分析</p><p><b>匹配度 ' + (a.score == null ? '：信息较少' : a.score + '%') + '</b>，建议突出<b>' + FOCUS[fo] + '</b>。</p>' +
       '<p>简历命中：' + (a.hits.length ? a.hits.map(t => '<span class="tag ok">' + esc(t) + '</span>').join('') : '无') + '</p>' +
       (a.gaps.length ? '<p>JD 要求、简历没写：' + a.gaps.map(t => '<span class="tag gap">' + esc(t) + '</span>').join('') + '面试前值得准备。</p>' : '');
   }
@@ -384,7 +387,7 @@
     }
     return '<article class="card' + (done ? ' done' : '') + '" data-id="' + j.id + '">' +
       '<header><div><h3>' + esc(j.company) + (j.title ? ' · ' + esc(j.title) : '') + '</h3>' +
-      '<p class="muted">' + CHANNEL[j.channel] + ' · ' + STATUS[j.status] + (a.score != null ? ' · 匹配 ' + a.score + '%' : '') + ' · 主页突出' + FOCUS[f] + '</p>' +
+      '<p class="muted">' + CHANNEL[j.channel] + ' · ' + STATUS[j.status] + (a.score != null ? ' · 匹配 ' + a.score + '%' : '') + ' · 主页突出' + FOCUS[f] + (MAIL.includes(j.channel) ? ' · 附件用简历分支 ' + esc(branchOf(j)) : '') + '</p>' +
       (a.gaps.length ? '<p class="gapline">JD 要求、简历没写：' + esc(a.gaps.join('、')) + '</p>' : '') + '</div>' +
       '<div class="row"><button class="b small edit" type="button">编辑</button><button class="b small regen" type="button"' + (j.draft ? '' : ' hidden') + '>恢复自动生成</button>' +
       '<button class="b small primary done-btn" type="button"' + (done ? ' disabled' : '') + '>' + (done ? '已投递' : '标记已投') + '</button></div></header>' + body + '</article>';
@@ -400,10 +403,10 @@
     selected().filter(j => MAIL.includes(j.channel)).forEach(j => {
       if (j.status !== 'todo') skipped.push(j.company + '（已投）');
       else if (!isMail(j.contactEmail)) skipped.push(j.company + '（缺邮箱）');
-      else { const d = gen(j); ok.push({ id: j.id, to: j.contactEmail, subject: d.subject, body: d.body, company: j.company, title: j.title }); }
+      else { const d = gen(j); ok.push({ id: j.id, to: j.contactEmail, subject: d.subject, body: d.body, company: j.company, title: j.title, resume_branch: branchOf(j) }); }
     });
     if (!ok.length) { toast('没有可导出的邮件：' + skipped.join('、')); return; }
-    download('outbox-' + today().replace(/-/g, '') + '.json', JSON.stringify({ version: 1, created: new Date().toISOString(), from_name: S.profile.name, from_email: S.profile.email, attachment_name: S.profile.attachment, items: ok }, null, 2));
+    download('outbox-' + today().replace(/-/g, '') + '.json', JSON.stringify({ version: 1, created: new Date().toISOString(), from_name: S.profile.name, from_email: S.profile.email, attachment_name: S.profile.attachment, resume: RES ? { repo: RES.repo, path: RES.pdf || 'resume.pdf', branch: branchOf(null) } : null, items: ok }, null, 2));
     toast('已导出 ' + ok.length + ' 封' + (skipped.length ? '，跳过 ' + skipped.join('、') : '') + '。下一步用 send_mail.py 发送');
   }
   function markAll() {
@@ -412,6 +415,133 @@
     if (!confirm('把 ' + list.length + ' 个岗位标记为已投？')) return;
     list.forEach(j => setStatus(j, 'sent', CHANNEL[j.channel]));
     save(); render();
+  }
+
+  // ---------- 推荐岗位 ----------
+  const REC = JOBS && Array.isArray(JOBS.jobs) ? JOBS.jobs : [];
+  const recSel = new Set();
+  let recLimit = 30, recCache = null, recCacheBranch = null;
+  const baseline = REC.reduce((m, r) => (!m || r.first_seen < m ? r.first_seen : m), '');
+  (function visit() {
+    if (S.visitDay !== today()) {
+      S.prevVisitDay = S.visitDay || '';
+      S.visitDay = today();
+      save();
+    }
+  })();
+  const isNew = r => r.first_seen > baseline && r.first_seen > S.prevVisitDay;
+  const poolIds = () => new Set(S.jobs.map(j => j.srcId).filter(Boolean));
+  function scored() {
+    const br = branchOf(null);
+    if (!recCache || recCacheBranch !== br) {
+      recCacheBranch = br;
+      recCache = REC.map(r => ({ r, a: analyze(r.title + '\n' + r.jd, br) }));
+    }
+    return recCache;
+  }
+  function newCount() {
+    const hidden = new Set(S.hidden);
+    return REC.filter(r => isNew(r) && !hidden.has(r.id)).length;
+  }
+  function recList() {
+    const P = S.prefs, q = $('#rq').value.trim().toLowerCase(), hidden = new Set(S.hidden);
+    const list = scored().filter(({ r, a }) => !hidden.has(r.id) &&
+      (!P.company || r.company === P.company) &&
+      (!P.cities.length || r.cities.some(c => P.cities.includes(c))) &&
+      (P.track === 'all' || a.focus === P.track) &&
+      (!P.onlyNew || isNew(r)) &&
+      (!q || (r.title + ' ' + r.company + ' ' + r.cities.join(' ') + ' ' + r.dept + ' ' + r.jd).toLowerCase().includes(q)));
+    if (P.sort === 'new') list.sort((x, y) => (y.r.first_seen + y.r.updated).localeCompare(x.r.first_seen + x.r.updated));
+    else list.sort((x, y) => (y.a.score == null ? -1 : y.a.score) - (x.a.score == null ? -1 : x.a.score) || y.a.hw - x.a.hw || y.r.updated.localeCompare(x.r.updated));
+    return list;
+  }
+  function when2(iso) {
+    const d = iso.slice(0, 10), t = iso.slice(11, 16), n = ago(d);
+    return (n === 0 ? '今天' : n === 1 ? '昨天' : n + ' 天前') + ' ' + t;
+  }
+  function renderRec() {
+    const has = REC.length > 0;
+    $('#rec-empty').hidden = has;
+    $('#rec-body').hidden = !has;
+    if (!has) {
+      $('#rec-empty-why').textContent = JOBS ? '数据文件里还没有岗位。' : '还没读到岗位数据。推送到 GitHub 后，每天的定时任务会抓取并生成；也可以在本地运行 python3 tools/fetch_jobs.py。';
+      return;
+    }
+    const P = S.prefs, src = JOBS.sources || [], ok = src.filter(s => s.ok);
+    const failed = src.filter(s => !s.ok);
+    $('#rec-status').innerHTML = '每天自动从 <b>' + ok.length + '</b> 家公司官网抓取社招岗位，上次更新 ' + esc(when2(JOBS.generated)) +
+      '。按简历分支 <b>' + esc(branchOf(null)) + '</b> 计算匹配度。' + (failed.length ? ' <span class="warn-text">' + failed.map(s => esc(s.name)).join('、') + ' 这次没抓到' + (failed.some(s => s.stale) ? '，沿用上次的数据' : '') + '。</span>' : '');
+    $('#rec-sources').innerHTML = src.map(s => '<li>' + esc(s.name) + '：' + (s.ok ? s.count + ' 个' + (s.fetched ? '（抓到 ' + s.fetched + ' 个，过滤后保留）' : '') : '失败' + (s.stale ? '，沿用上次 ' + s.count + ' 个' : '') + '，' + esc(s.error || '')) + '</li>').join('') +
+      '<li>关键词：' + esc((JOBS.keywords || []).join('、')) + '。改 apply/jobs.config.json 可以调整关键词、公司和过滤规则。</li>';
+    const companies = {}, cities = {};
+    REC.forEach(r => { companies[r.company] = (companies[r.company] || 0) + 1; r.cities.forEach(c => { cities[c] = (cities[c] || 0) + 1; }); });
+    $('#rc').innerHTML = '<option value="">全部公司（' + REC.length + '）</option>' + Object.keys(companies).sort((a, b) => companies[b] - companies[a]).map(c => '<option value="' + esc(c) + '"' + (P.company === c ? ' selected' : '') + '>' + esc(c) + '（' + companies[c] + '）</option>').join('');
+    const topCities = Object.keys(cities).sort((a, b) => cities[b] - cities[a]).slice(0, 8);
+    P.cities.forEach(c => { if (!topCities.includes(c)) topCities.push(c); });
+    $('#rec-cities').innerHTML = '<button class="chip" data-city="" aria-pressed="' + !P.cities.length + '">不限城市</button>' + topCities.map(c => '<button class="chip" data-city="' + esc(c) + '" aria-pressed="' + P.cities.includes(c) + '">' + esc(c) + '</button>').join('');
+    $('#rec-tracks').innerHTML = [['all', '全部方向']].concat(Object.keys(FOCUS).map(k => [k, FOCUS[k]])).map(([k, n]) => '<button class="chip" data-track="' + k + '" aria-pressed="' + (P.track === k) + '">' + n + '</button>').join('');
+    $('#r-new').checked = P.onlyNew;
+    $('#r-sort').value = P.sort;
+    const list = recList(), pool = poolIds(), shown = list.slice(0, recLimit);
+    $('#rec-count').textContent = '符合条件 ' + list.length + ' 个' + (S.hidden.length ? '，已隐藏 ' + S.hidden.length + ' 个' : '');
+    $('#rec-unhide').hidden = !S.hidden.length;
+    $('#rec-list').innerHTML = shown.map(({ r, a }) => {
+      const inPool = pool.has(r.id);
+      return '<li class="rec' + (inPool ? ' in' : '') + '" data-id="' + esc(r.id) + '">' +
+        '<input type="checkbox" class="pick-rec" aria-label="选择 ' + esc(r.company + ' ' + r.title) + '"' + (recSel.has(r.id) ? ' checked' : '') + (inPool ? ' disabled' : '') + '>' +
+        '<div class="rec-main"><a class="rec-title" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' + (isNew(r) ? '<span class="new">新</span>' : '') +
+        '<p class="rec-meta">' + esc(r.company) + (r.cities.length ? ' · ' + esc(r.cities.slice(0, 3).join('、')) + (r.cities.length > 3 ? ' 等' : '') : '') + (r.updated ? ' · 更新于 ' + esc(r.updated) : '') + (r.dept ? ' · ' + esc(r.dept) : '') + '</p>' +
+        '<p class="rec-tags">' + a.hits.slice(0, 6).map(t => '<span class="tag ok">' + esc(t) + '</span>').join('') + a.gaps.slice(0, 3).map(t => '<span class="tag gap">缺 ' + esc(t) + '</span>').join('') + '</p>' +
+        '<details class="rec-jd"><summary>岗位描述</summary><p>' + esc(r.jd) + '</p></details></div>' +
+        '<div class="rec-side"><b class="num">' + (a.score == null ? '—' : a.score + '%') + '</b><span>' + (a.focus ? '突出' + FOCUS[a.focus] : '') + '</span>' +
+        (inPool ? '<span class="in-pool">已在岗位池</span>' : '<button class="b small rec-hide" type="button">不感兴趣</button>') + '</div></li>';
+    }).join('');
+    $('#rec-more').hidden = list.length <= recLimit;
+    $('#rec-more').textContent = '再显示 ' + Math.min(30, list.length - recLimit) + ' 个（还有 ' + (list.length - recLimit) + ' 个）';
+    $('#rec-none').hidden = list.length > 0;
+    $('#recbar').hidden = recSel.size === 0;
+    $('#rec-sel-n').textContent = recSel.size;
+  }
+  function addRecs(goBatch) {
+    const pool = poolIds(), added = [], ids = [];
+    REC.filter(r => recSel.has(r.id)).forEach(r => {
+      let j = pool.has(r.id) ? S.jobs.find(x => x.srcId === r.id) : null;
+      if (!j) {
+        j = newJob({ company: r.company, title: r.title, city: r.cities.join('、'), channel: 'portal', url: r.url, jd: r.jd, srcId: r.id });
+        S.jobs.push(j); added.push(j);
+      }
+      ids.push(j.id);
+    });
+    recSel.clear(); save();
+    if (goBatch) { sel.clear(); ids.forEach(id => sel.add(id)); openIdx = 0; show('batch'); }
+    else render();
+    toast('已加入岗位池 ' + added.length + ' 个' + (goBatch ? '，投递材料已生成' : ''));
+  }
+
+  // ---------- 简历分支 ----------
+  function branchOptions(withDefault) {
+    const pub = RES && RES.public_branch;
+    return (withDefault ? '<option value="">跟随默认（' + esc(branchOf(null)) + '）</option>' : '') +
+      BRANCHES.map(b => '<option value="' + esc(b.name) + '">' + esc(b.name) + '（' + esc(b.date) + (b.name === pub ? '，主页公开' : '') + '）</option>').join('');
+  }
+  function renderResume() {
+    const box = $('#set-resume');
+    if (!RES) { box.innerHTML = '<p class="warn-text">没读到 resume/branches.json。推送到 GitHub 后，“同步简历”定时任务会生成它。</p>'; return; }
+    const cur = branchOf(null), pub = RES.public_branch;
+    box.innerHTML = '<p class="help">来自私有仓库 <b>' + esc(RES.repo) + '</b>，GitHub Actions 每 6 小时同步一次' + (RES.checked ? '（上次 ' + esc(RES.checked.slice(0, 16).replace('T', ' ')) + '）' : '') + '。所选分支决定两件事：按它写的技能计算岗位匹配度；导出的发件箱让 send_mail.py 附上这个分支的 PDF。</p>' +
+      '<label>工作台使用的分支<select id="res-branch">' + branchOptions(false) + '</select></label>' +
+      '<table class="res-table"><thead><tr><th>分支</th><th>最后提交</th><th>识别到的技能</th></tr></thead><tbody>' +
+      BRANCHES.map(b => '<tr' + (b.name === cur ? ' class="cur"' : '') + '><td><b>' + esc(b.name) + '</b>' + (b.name === pub ? ' <span class="badge">主页</span>' : '') + '</td><td>' + esc(b.date) + '<span class="sub">' + esc(b.subject) + '</span></td><td title="' + esc(b.skills.join('、')) + '">' + b.skills.length + ' 项</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="help">主页上的简历 PDF 用的是 <b>' + esc(pub) + '</b>@' + esc(RES.public_sha || '') + '。</p>' +
+      (cur !== pub ? '<div class="row"><button class="b small" type="button" data-act="res-publish">把主页简历也换成 ' + esc(cur) + '</button></div>' : '');
+    $('#res-branch').value = cur;
+  }
+  function publishBranch() {
+    const cur = branchOf(null);
+    copy('gh workflow run resume.yml -R ' + REPO + ' -f branch=' + cur);
+    window.open('https://github.com/' + REPO + '/actions/workflows/resume.yml', '_blank', 'noopener');
+    toast('已复制命令，在终端运行即可；也可以在刚打开的页面点 Run workflow，填分支名 ' + cur);
   }
 
   // ---------- 跟进 ----------
@@ -468,6 +598,7 @@
     }).join('');
     $('#set-pack').innerHTML = S.pack.map((p, i) => '<div class="pack-edit" data-i="' + i + '"><input data-pk="label" value="' + esc(p.label) + '" aria-label="字段名">' +
       '<textarea data-pk="value" rows="' + (p.value.length > 60 ? 4 : 1) + '" aria-label="' + esc(p.label) + '">' + esc(p.value) + '</textarea><button class="b small del-pack" type="button">删除</button></div>').join('');
+    renderResume();
     $('#backup-info').textContent = (S.backupAt ? '上次备份：' + ymd(new Date(S.backupAt)) + '。' : '还没有备份过。') + '数据只存在这个浏览器，换电脑或清缓存前记得导出。';
   }
   function backup() {
@@ -491,7 +622,10 @@
     'clear-sel': () => { sel.clear(); openIdx = 0; render(); },
     'open-next': openNext, outbox, 'mark-all': markAll,
     'add-pack': () => { S.pack.push({ label: '新字段', value: '' }); save(); renderSettings(); },
-    'reset-all': resetAll
+    'reset-all': resetAll,
+    'rec-add': () => addRecs(false), 'rec-gen': () => addRecs(true), 'rec-clear': () => { recSel.clear(); renderRec(); },
+    'rec-more': () => { recLimit += 30; renderRec(); }, 'rec-unhide': () => { S.hidden = []; save(); render(); toast('已恢复全部隐藏的岗位'); },
+    'res-publish': publishBranch, 'to-rec': () => show('rec')
   };
   document.addEventListener('click', e => {
     const close = e.target.closest('[data-close]');
@@ -517,12 +651,41 @@
     openIdx = 0; render();
   });
 
+  const rp = $('#tab-rec');
+  rp.addEventListener('click', e => {
+    const c = e.target.closest('[data-city]'), t = e.target.closest('[data-track]'), h = e.target.closest('.rec-hide');
+    if (c) {
+      const v = c.dataset.city, P = S.prefs;
+      P.cities = !v ? [] : P.cities.includes(v) ? P.cities.filter(x => x !== v) : P.cities.concat(v);
+    } else if (t) S.prefs.track = t.dataset.track;
+    else if (h) { const id = h.closest('.rec').dataset.id; S.hidden.push(id); recSel.delete(id); }
+    else return;
+    recLimit = 30; save(); render();
+  });
+  rp.addEventListener('change', e => {
+    const t = e.target;
+    if (t.classList.contains('pick-rec')) { const id = t.closest('.rec').dataset.id; if (t.checked) recSel.add(id); else recSel.delete(id); $('#recbar').hidden = !recSel.size; $('#rec-sel-n').textContent = recSel.size; return; }
+    if (t.id === 'rc') S.prefs.company = t.value;
+    else if (t.id === 'r-new') S.prefs.onlyNew = t.checked;
+    else if (t.id === 'r-sort') S.prefs.sort = t.value;
+    else return;
+    recLimit = 30; save(); renderRec();
+  });
+  $('#rq').addEventListener('input', () => { recLimit = 30; renderRec(); });
+  $('#r-all').addEventListener('click', () => { const pool = poolIds(); recList().slice(0, recLimit).forEach(({ r }) => { if (!pool.has(r.id)) recSel.add(r.id); }); renderRec(); });
+  $('#tab-settings').addEventListener('change', e => {
+    if (e.target.id !== 'res-branch') return;
+    S.profile.resumeBranch = e.target.value === (RES && RES.public_branch) ? '' : e.target.value;
+    save(); renderSettings(); toast('匹配度会按 ' + e.target.value + ' 分支重新计算');
+  });
+
   const fj = $('#f-job');
   fj.elements.channel.innerHTML = Object.keys(CHANNEL).map(k => '<option value="' + k + '">' + CHANNEL[k] + '</option>').join('');
   fj.elements.focus.innerHTML = '<option value="auto">按 JD 自动判断</option>' + Object.keys(FOCUS).map(k => '<option value="' + k + '">' + FOCUS[k] + '</option>').join('');
   fj.elements.jd.addEventListener('input', showAnalysis);
   fj.elements.title.addEventListener('input', showAnalysis);
   fj.elements.focus.addEventListener('change', showAnalysis);
+  fj.elements.resumeBranch.addEventListener('change', showAnalysis);
   fj.addEventListener('submit', e => {
     if (!e.submitter || e.submitter.value !== 'save') return;
     const o = {};
@@ -604,5 +767,5 @@
   });
 
   const start = location.hash.slice(1);
-  show(['jobs', 'batch', 'follow', 'settings'].includes(start) ? start : 'jobs');
+  show(['rec', 'jobs', 'batch', 'follow', 'settings'].includes(start) ? start : 'rec');
 })();

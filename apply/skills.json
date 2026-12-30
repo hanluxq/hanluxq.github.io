@@ -1,0 +1,228 @@
+{
+ "version": 1,
+ "note": "JD 与简历共用的技能词典。pattern 是不区分大小写的正则，工作台（JS）和 tools/resume_sync.py（Python）都会用。",
+ "skills": [
+  {
+   "label": "C++",
+   "pattern": "c\\+\\+|\\bcpp\\b",
+   "track": "core",
+   "weight": 3
+  },
+  {
+   "label": "Linux",
+   "pattern": "linux",
+   "track": "core",
+   "weight": 1
+  },
+  {
+   "label": "Python",
+   "pattern": "python",
+   "track": "core",
+   "weight": 1
+  },
+  {
+   "label": "高并发",
+   "pattern": "高并发|高性能|高可用|海量|大规模|亿级",
+   "track": "arch",
+   "weight": 2
+  },
+  {
+   "label": "分布式",
+   "pattern": "分布式",
+   "track": "arch",
+   "weight": 2
+  },
+  {
+   "label": "微服务 / RPC",
+   "pattern": "微服务|rpc\\b|服务治理|网关",
+   "track": "arch",
+   "weight": 2
+  },
+  {
+   "label": "网络编程",
+   "pattern": "网络编程|\\btcp\\b|epoll|socket",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "多线程 / 协程",
+   "pattern": "多线程|并发编程|协程|coroutine|fiber",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "消息队列",
+   "pattern": "消息队列|pulsar|kafka|rocketmq",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "存储",
+   "pattern": "存储|hdfs",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "性能优化",
+   "pattern": "性能优化|性能调优|性能分析|\\bperf\\b|火焰图|profiling",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "稳定性 / 可观测",
+   "pattern": "稳定性|可观测|监控|告警",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "日志 / 数据管道",
+   "pattern": "日志|数据管道|数据链路|\\betl\\b",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "Docker",
+   "pattern": "docker",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "搜索",
+   "pattern": "搜索|检索(?!增强)",
+   "track": "search",
+   "weight": 2
+  },
+  {
+   "label": "召回 / 排序",
+   "pattern": "召回|粗排|精排|排序|\\brecall\\b|ranking",
+   "track": "search",
+   "weight": 2
+  },
+  {
+   "label": "倒排索引",
+   "pattern": "倒排|索引|elasticsearch|lucene",
+   "track": "search",
+   "weight": 1
+  },
+  {
+   "label": "地图 / 导航",
+   "pattern": "地图|导航|路线规划|路径规划|\\blbs\\b|\\bgis\\b|位置服务",
+   "track": "search",
+   "weight": 2
+  },
+  {
+   "label": "图算法",
+   "pattern": "最短路|dijkstra|a\\*|路网|图算法|算路",
+   "track": "search",
+   "weight": 1
+  },
+  {
+   "label": "AI 工程化",
+   "pattern": "ai ?工程|ai ?infra|aigc|人工智能|\\bai\\b",
+   "track": "ai",
+   "weight": 2
+  },
+  {
+   "label": "大模型",
+   "pattern": "大模型|\\bllm|gpt|语言模型",
+   "track": "ai",
+   "weight": 2
+  },
+  {
+   "label": "Agent",
+   "pattern": "agent|智能体",
+   "track": "ai",
+   "weight": 2
+  },
+  {
+   "label": "MCP / 工具调用",
+   "pattern": "\\bmcp\\b|function ?call|工具调用",
+   "track": "ai",
+   "weight": 1
+  },
+  {
+   "label": "上下文工程 / RAG",
+   "pattern": "\\brag\\b|检索增强|上下文|prompt|提示词",
+   "track": "ai",
+   "weight": 1
+  },
+  {
+   "label": "机器学习",
+   "pattern": "机器学习|深度学习|pytorch|machine learning|可解释",
+   "track": "ai",
+   "weight": 1
+  },
+  {
+   "label": "自动驾驶",
+   "pattern": "自动驾驶|智驾|智能驾驶|\\badas\\b|apollo|毫末",
+   "track": "auto",
+   "weight": 1
+  },
+  {
+   "label": "ROS",
+   "pattern": "\\bros2?\\b",
+   "track": "auto",
+   "weight": 1
+  },
+  {
+   "label": "Go",
+   "pattern": "golang|go ?语言|\\bgo\\b",
+   "track": "core",
+   "weight": 1
+  },
+  {
+   "label": "Java",
+   "pattern": "java(?!script)",
+   "track": "core",
+   "weight": 1
+  },
+  {
+   "label": "Rust",
+   "pattern": "\\brust\\b",
+   "track": "core",
+   "weight": 1
+  },
+  {
+   "label": "Redis",
+   "pattern": "redis",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "MySQL / 数据库",
+   "pattern": "mysql|postgres|数据库|\\bsql\\b",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "Kubernetes",
+   "pattern": "kubernetes|\\bk8s\\b",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "Spark / Flink",
+   "pattern": "spark|flink|\\bhive\\b|hadoop|\\bmr\\b|mapreduce",
+   "track": "arch",
+   "weight": 1
+  },
+  {
+   "label": "推荐系统",
+   "pattern": "推荐系统|推荐引擎|推荐算法|推荐架构|搜推|搜广推",
+   "track": "search",
+   "weight": 1
+  },
+  {
+   "label": "CUDA / GPU",
+   "pattern": "cuda|\\bgpu\\b|tensorrt|triton",
+   "track": "ai",
+   "weight": 1
+  },
+  {
+   "label": "推理服务",
+   "pattern": "推理服务|推理引擎|推理框架|模型部署|vllm|serving",
+   "track": "ai",
+   "weight": 1
+  }
+ ]
+}

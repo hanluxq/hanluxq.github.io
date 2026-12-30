@@ -13,6 +13,9 @@ SMTP 授权码不写进任何文件，按顺序读取：
        security add-generic-password -s jobhunt-smtp -a 你的邮箱 -w
      QQ 邮箱的授权码在网页版“设置”里开启 SMTP 服务后生成，不是登录密码。
 
+简历附件：发件箱里记录了简历仓库和分支（工作台“设置 → 简历”里选的，单个岗位也可以指定），
+脚本用本机的 gh 命令从 GitHub 拉取对应分支的 resume.pdf。也可以用 --resume 指定本地文件。
+
 发送结果写到 outbox 同目录的 sent-log.json。已发送的邮件重跑时会跳过；
 在工作台“跟进 → 导入发送结果”里导入这个文件，岗位状态会更新为“已投”。
 """
@@ -21,11 +24,14 @@ import argparse
 import json
 import os
 import random
+import re
 import smtplib
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.parse
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
@@ -70,6 +76,46 @@ def find_resume(outbox_path):
         if p.is_file():
             return p
     return None
+
+
+def fetch_resume(repo, path, branch, dest_dir, run=subprocess.run):
+    """用本机已登录的 gh 从 GitHub 拉取某个分支的简历 PDF。"""
+    api = 'repos/%s/contents/%s?ref=%s' % (repo, urllib.parse.quote(path), urllib.parse.quote(branch, safe=''))
+    try:
+        r = run(['gh', 'api', '-H', 'Accept: application/vnd.github.raw', api], capture_output=True)
+    except FileNotFoundError:
+        raise Abort('没有找到 gh 命令，拉不了 GitHub 上的简历。安装 GitHub CLI 并登录，或者用 --resume 指定本地 PDF。')
+    if r.returncode != 0:
+        msg = (r.stderr or b'').decode('utf-8', 'replace').strip()[:200]
+        raise Abort('从 GitHub 拉取 %s@%s 的 %s 失败：%s\n可以用 --resume 指定本地 PDF。' % (repo, branch, path, msg))
+    if not r.stdout.startswith(b'%PDF'):
+        raise Abort('%s@%s 的 %s 不是 PDF 文件。' % (repo, branch, path))
+    p = Path(dest_dir) / ('resume-%s.pdf' % re.sub(r'[^\w.-]+', '_', branch))
+    p.write_bytes(r.stdout)
+    return p
+
+
+def resolve_attachments(data, items, outbox_path, resume=None, no_attachment=False):
+    """返回 (每封邮件对应附件的函数, 附件说明)。"""
+    if no_attachment:
+        return (lambda it: None), '无'
+    if resume:
+        p = Path(resume)
+        if not p.is_file():
+            raise Abort('找不到简历文件：%s' % p)
+        return (lambda it: p), '%s（%.0f KB）' % (p, p.stat().st_size / 1024)
+    res = data.get('resume') or {}
+    if res.get('repo'):
+        default = res.get('branch') or 'main'
+        branch_of = lambda it: it.get('resume_branch') or default
+        tmp = tempfile.mkdtemp(prefix='jobhunt-')
+        files = {b: fetch_resume(res['repo'], res.get('path') or 'resume.pdf', b, tmp) for b in sorted({branch_of(it) for it in items})}
+        desc = '；'.join('%s@%s（%.0f KB）' % (res['repo'], b, f.stat().st_size / 1024) for b, f in files.items())
+        return (lambda it: files[branch_of(it)]), desc
+    p = find_resume(outbox_path)
+    if not p:
+        raise Abort('找不到简历 PDF。用 --resume 指定路径，或者加 --no-attachment 不带附件。')
+    return (lambda it: p), '%s（%.0f KB）' % (p, p.stat().st_size / 1024)
 
 
 def build_message(item, sender_name, sender_email, attachment=None, attachment_name=None):
@@ -230,20 +276,20 @@ def main(argv=None):
     if '@' not in sender:
         return fail('发件箱里没有发件邮箱（from_email），在工作台“设置”里填好后重新导出')
 
-    attachment = None
-    if not a.no_attachment:
-        attachment = Path(a.resume) if a.resume else find_resume(a.outbox)
-        if not attachment or not attachment.is_file():
-            return fail('找不到简历 PDF。用 --resume 指定路径，或者加 --no-attachment 不带附件。')
-    attachment_name = data.get('attachment_name') or (attachment.name if attachment else None)
+    try:
+        attach_for, attach_desc = resolve_attachments(data, items, a.outbox, a.resume, a.no_attachment)
+    except Abort as e:
+        return fail(str(e))
+    attachment_name = data.get('attachment_name') or None
 
     log_path = Path(a.outbox).resolve().parent / 'sent-log.json'
     todo = pending(items, load_log(log_path))
     print('发件人：%s <%s>' % (name, sender))
-    print('附件：%s' % ('%s（%.0f KB，对方看到的文件名：%s）' % (attachment, attachment.stat().st_size / 1024, attachment_name) if attachment else '无'))
+    print('附件：%s%s' % (attach_desc, '，对方看到的文件名：%s' % attachment_name if attachment_name and attach_desc != '无' else ''))
     print('共 %d 封%s：' % (len(items), '，其中 %d 封之前发过，会跳过' % (len(items) - len(todo)) if len(todo) < len(items) else ''))
     for i, it in enumerate(items, 1):
-        print('  %2d. %-30s %s' % (i, it['to'], it['subject']))
+        br = it.get('resume_branch') if (data.get('resume') or {}).get('repo') and not a.resume else None
+        print('  %2d. %-30s %s%s' % (i, it['to'], it['subject'], '  [简历 %s]' % br if br else ''))
     for w in warnings:
         print('注意：' + w)
     print('\n---- 第 1 封正文 ----\n%s\n--------------------' % items[0]['body'])
@@ -265,7 +311,8 @@ def main(argv=None):
     port = port or 465
 
     def make(it):
-        return build_message(it, name, sender, attachment, attachment_name)
+        att = attach_for(it)
+        return build_message(it, name, sender, att, attachment_name or (att.name if att else None))
 
     try:
         connect = smtp_connector(host, port, sender, get_auth_code(sender))

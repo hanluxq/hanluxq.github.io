@@ -12,7 +12,8 @@
 <header class="bar">
   <a class="brand" href="../">韩璐</a><span class="sep">/</span><strong class="title">投递工作台</strong>
   <nav class="tabs" role="tablist" aria-label="工作台">
-    <button role="tab" data-tab="jobs" aria-selected="true">岗位池<span id="n-jobs"></span></button>
+    <button role="tab" data-tab="rec" aria-selected="true">推荐岗位<span id="n-rec"></span></button>
+    <button role="tab" data-tab="jobs" aria-selected="false">岗位池<span id="n-jobs"></span></button>
     <button role="tab" data-tab="batch" aria-selected="false">批量投递<span id="n-sel"></span></button>
     <button role="tab" data-tab="follow" aria-selected="false">跟进<span id="n-follow"></span></button>
     <button role="tab" data-tab="settings" aria-selected="false">设置</button>
@@ -23,7 +24,37 @@
 <main>
   <div class="notice" id="backup-banner" hidden><span id="backup-msg"></span><button class="b small" data-act="backup">导出备份</button></div>
 
-  <section class="panel" id="tab-jobs">
+  <section class="panel" id="tab-rec">
+    <div class="empty" id="rec-empty" hidden>
+      <h2>还没有推荐岗位</h2>
+      <p id="rec-empty-why"></p>
+      <button class="b" data-act="add">先手动添加岗位</button>
+    </div>
+    <div id="rec-body">
+      <p id="rec-status" class="rec-status"></p>
+      <details class="sources"><summary>各公司抓取情况</summary><ul id="rec-sources"></ul></details>
+      <div class="rec-filters">
+        <input type="search" id="rq" placeholder="搜索岗位、公司、技术，如 召回、导航、Agent" aria-label="搜索推荐岗位">
+        <select id="rc" aria-label="公司"></select>
+        <select id="r-sort" aria-label="排序"><option value="fit">按匹配度</option><option value="new">按发现时间</option></select>
+        <label class="inline"><input type="checkbox" id="r-new">只看新岗位</label>
+      </div>
+      <div class="filters" id="rec-tracks"></div>
+      <div class="filters" id="rec-cities"></div>
+      <div class="rec-head"><span id="rec-count" class="muted"></span><button class="b small" type="button" id="r-all">选中本页</button><button class="b small" type="button" data-act="rec-unhide" id="rec-unhide">恢复隐藏的岗位</button></div>
+      <ul class="rec-list" id="rec-list"></ul>
+      <p class="muted none" id="rec-none" hidden>没有符合条件的岗位，放宽一下筛选条件。</p>
+      <div class="more"><button class="b" type="button" data-act="rec-more" id="rec-more"></button></div>
+    </div>
+    <div class="selbar" id="recbar" hidden>
+      <span>已选 <b id="rec-sel-n">0</b> 个</span>
+      <button class="b" data-act="rec-clear">取消</button>
+      <button class="b" data-act="rec-add">加入岗位池</button>
+      <button class="b primary" data-act="rec-gen">加入并生成材料</button>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-jobs" hidden>
     <div class="toolbar">
       <button class="b primary" data-act="add">添加岗位</button>
       <button class="b" data-act="lib">从公司库添加</button>
@@ -41,10 +72,10 @@
       <p class="muted none" id="none" hidden>没有符合条件的岗位。</p>
     </div>
     <div class="empty" id="empty">
-      <h2>先把想投的公司放进来</h2>
-      <p>可以从公司库一键加入社招入口，也可以贴 JD 新建岗位。工作台会拿 JD 和简历比对，给每个岗位生成邮件、打招呼语和官网自我介绍。</p>
-      <div class="toolbar"><button class="b primary" data-act="lib">从公司库添加</button><button class="b" data-act="add">贴 JD 新建</button><button class="b" data-act="import">从表格批量导入</button></div>
-      <ol class="steps"><li>挑公司，贴 JD，看匹配度和技能缺口</li><li>勾选岗位，一次生成全部投递材料</li><li>邮件交给脚本批量发；官网和招聘 App 逐个打开投递</li><li>在“跟进”里看进展，到期提醒你催一下</li></ol>
+      <h2>岗位池还是空的</h2>
+      <p>大部分岗位不用手动录入：“推荐岗位”每天自动从 12 家公司官网抓取，并按你的简历排好序，勾选后一键加入。没有公开接口的公司（快手、京东、滴滴、大模型公司等）可以从公司库添加，HR 邮箱和内推可以批量导入。</p>
+      <div class="toolbar"><button class="b primary" data-act="to-rec">去看推荐岗位</button><button class="b" data-act="lib">从公司库添加</button><button class="b" data-act="add">贴 JD 新建</button><button class="b" data-act="import">从表格批量导入</button></div>
+      <ol class="steps"><li>在推荐岗位里挑，或手动添加</li><li>勾选岗位，一次生成全部投递材料</li><li>邮件交给脚本批量发；官网和招聘 App 逐个打开投递</li><li>在“跟进”里看进展，到期提醒你催一下</li></ol>
     </div>
     <div class="selbar" id="selbar" hidden>
       <span>已选 <b id="sel-n">0</b> 个岗位</span>
@@ -103,7 +134,9 @@ python3 apply/send_mail.py ~/Downloads/outbox-日期.json --send</pre>简历 PDF
   <section class="panel" id="tab-settings" hidden>
     <div class="settings">
       <div>
-        <h2>个人信息</h2>
+        <h2>简历</h2>
+        <div id="set-resume"></div>
+        <h2 class="mt">个人信息</h2>
         <p class="help">用于邮件署名和发件箱。</p>
         <div class="prof-grid" id="set-profile"></div>
         <h2 class="mt">官网填表资料卡</h2>
@@ -136,6 +169,8 @@ python3 apply/send_mail.py ~/Downloads/outbox-日期.json --send</pre>简历 PDF
       <label>联系邮箱<input name="contactEmail" type="email" placeholder="批量发邮件时用"></label>
       <label class="wide">岗位描述（JD）<textarea name="jd" rows="7" placeholder="把 JD 粘贴进来，会自动比对简历，并决定投递时突出哪条主线"></textarea></label>
       <div class="wide analysis" id="analysis" aria-live="polite"></div>
+      <label>简历版本<select name="resumeBranch"></select></label>
+      <p class="field-note">用这个分支的简历计算匹配度，发邮件时附上它的 PDF。</p>
       <label>主页侧重<select name="focus"></select></label>
       <p class="field-note">决定邮件里的主页链接先展示哪部分经历。</p>
       <label>下一步<input name="nextText" placeholder="如：二面、HR 面"></label>
@@ -148,7 +183,7 @@ python3 apply/send_mail.py ~/Downloads/outbox-日期.json --send</pre>简历 PDF
 
 <dialog class="dlg" id="d-lib" aria-labelledby="d-lib-title">
   <header><h2 id="d-lib-title">从公司库添加</h2><button class="x" type="button" data-close aria-label="关闭">×</button></header>
-  <div class="body"><p class="muted">勾选的公司会以“官网”渠道加入岗位池，链接是各家社招入口。具体岗位和 JD 之后再补。</p><div id="lib-list"></div></div>
+  <div class="body"><p class="muted">这些公司的官网没有可用的公开接口，推荐岗位里不会出现。勾选后会以“官网”渠道加入岗位池，链接是社招入口，具体岗位和 JD 之后再补。</p><div id="lib-list"></div></div>
   <footer><span class="grow"></span><button class="b" type="button" data-close>取消</button><button class="b primary" type="button" data-act="lib-add">添加选中的公司</button></footer>
 </dialog>
 
