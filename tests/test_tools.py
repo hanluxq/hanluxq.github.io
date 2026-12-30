@@ -176,6 +176,17 @@ class FetchJobs(unittest.TestCase):
         self.assertEqual(fj.clean('<p>负责&amp;优化</p><br/>  要求 '), '负责&优化\n要求')
         self.assertEqual(fj.city(['北京市', '北京', '上海市 ', '']), ['北京', '上海'])
 
+    def test_moka_city(self):
+        self.assertEqual(fj.moka_city({'provinceName': '北京市', 'cityName': '海淀区'}), '北京')
+        self.assertEqual(fj.moka_city({'provinceName': '广东省', 'cityName': '南山区'}), '深圳')
+        self.assertEqual(fj.moka_city({'provinceName': '浙江省', 'cityName': '杭州市'}), '杭州市')
+        self.assertEqual(fj.moka_city({'provinceName': '四川省', 'cityName': '某某县'}), '四川省')
+
+    def test_moka_decrypt_passthrough(self):
+        self.assertEqual(fj.moka_decrypt({'data': {'jobs': []}}), {'jobs': []})
+        with self.assertRaises(RuntimeError):
+            fj.moka_decrypt({'data': 'abc'})
+
     def test_dedupe(self):
         a = {'title': '搜索架构', 'jd': 'x' * 400, 'cities': ['北京'], 'updated': '2026-01-01'}
         b = {'title': '搜索架构', 'jd': 'x' * 400, 'cities': ['上海', '北京'], 'updated': '2026-02-01'}

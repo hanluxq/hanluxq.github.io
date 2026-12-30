@@ -14,6 +14,8 @@ import html
 import http.cookiejar
 import json
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -127,7 +129,9 @@ def job(company, jid, title, url, cities, desc='', req='', updated='', dept='', 
 # ---------------- 各家适配器 ----------------
 # 每个适配器：search(session, keyword) -> 岗位列表；可选 setup(session)、detail(session, 岗位)。
 
-def feishu(base, website_path, channel, portal_type, url_tpl):
+def feishu(base, website_path, channel, portal_type, url_tpl, fetch_all=False):
+    """飞书招聘。fetch_all=True 时不按关键词搜索，直接翻页取全部岗位（适合岗位不多的公司）。"""
+    pages = 12 if fetch_all else 2
     def setup(s):
         s.base = base
         s.hd = {'website-path': website_path, 'portal-channel': channel, 'portal-platform': 'pc', 'env': 'undefined',
@@ -137,7 +141,7 @@ def feishu(base, website_path, channel, portal_type, url_tpl):
 
     def search(s, kw, company):
         out = []
-        for offset in (0, 50):
+        for offset in range(0, 50 * pages, 50):
             d = s.call('/api/v1/search/job/posts', {
                 'keyword': kw, 'limit': 50, 'offset': offset, 'job_category_id_list': [], 'tag_id_list': [],
                 'location_code_list': [], 'subject_id_list': [], 'recruitment_id_list': [], 'portal_type': portal_type,
@@ -156,7 +160,7 @@ def feishu(base, website_path, channel, portal_type, url_tpl):
             if len(items) < 50 or offset + 50 >= (d['data'].get('count') or 0):
                 break
         return out
-    return {'setup': setup, 'search': search}
+    return {'setup': setup, 'search': search, 'all': fetch_all}
 
 
 def alibaba_like(base, url_prefix):
@@ -354,23 +358,138 @@ def tencent():
     return {'search': search}
 
 
+def moka_decrypt(d):
+    """Moka 招聘的接口返回 AES-128-CBC 加密的数据，密钥在 necromancer 字段里。
+    用 openssl 解密：初始向量和前端不同，只影响第一个 16 字节块，之后的内容都是对的，
+    所以从 "data": 开始截取就能拿到完整结果。"""
+    if isinstance(d.get('data'), dict):
+        return d['data']
+    key = d.get('necromancer')
+    if not key or not isinstance(d.get('data'), str):
+        raise RuntimeError('Moka 返回格式变了：%s' % str(d)[:120])
+    if not shutil.which('openssl'):
+        raise RuntimeError('解密 Moka 数据需要 openssl 命令')
+    k = key.encode().hex()
+    r = subprocess.run(['openssl', 'enc', '-d', '-aes-128-cbc', '-K', k, '-iv', k, '-base64', '-A'],
+                       input=d['data'].encode(), capture_output=True)
+    text = r.stdout.decode('utf-8', 'replace')
+    i = text.find('"data":')
+    if i < 0:
+        raise RuntimeError('Moka 解密失败：%s' % r.stderr.decode('utf-8', 'replace')[:120])
+    return json.loads('{' + text[i:])['data']
+
+
+MUNICIPALITIES = ('北京', '上海', '天津', '重庆')
+DISTRICTS = {  # Moka 只给到区县时，常见区县对应的城市
+    '南山区': '深圳', '福田区': '深圳', '宝安区': '深圳', '龙岗区': '深圳', '龙华区': '深圳', '罗湖区': '深圳',
+    '余杭区': '杭州', '拱墅区': '杭州', '西湖区': '杭州', '滨江区': '杭州', '上城区': '杭州', '萧山区': '杭州',
+    '天河区': '广州', '海珠区': '广州', '番禺区': '广州', '白云区': '广州', '越秀区': '广州',
+    '吴中区': '苏州', '姑苏区': '苏州', '武侯区': '成都',
+}
+
+
+def moka_city(loc):
+    prov = re.sub(r'市$', '', loc.get('provinceName') or '')
+    name = loc.get('cityName') or ''
+    if prov in MUNICIPALITIES:
+        return prov
+    if name.endswith(('区', '县')):
+        return DISTRICTS.get(name) or prov
+    return name
+
+
+def moka(org, site):
+    base = 'https://app.mokahr.com'
+    page_url = '%s/social-recruitment/%s/%s' % (base, org, site)
+
+    def search(s, kw, company):
+        out = []
+        for offset in range(0, 600, 50):
+            d = moka_decrypt(s.call(base + '/api/outer/ats-apply/website/jobs/v2', {
+                'limit': 50, 'offset': offset, 'orgId': org, 'siteId': site, 'needStat': True, 'keyword': kw},
+                {'Origin': base, 'Referer': page_url}))
+            items = d.get('jobs') or []
+            for x in items:
+                dept = x.get('department') or x.get('zhineng') or {}
+                out.append(job(company, x['id'], x.get('title'), page_url + '#/job/' + x['id'],
+                               [moka_city(l) for l in (x.get('locations') or []) if isinstance(l, dict)], x.get('jobDescription'), '',
+                               x.get('publishedAt') or x.get('updatedAt') or x.get('createdAt'),
+                               dept.get('name') if isinstance(dept, dict) else '', x.get('commitment') or ''))
+            total = (d.get('jobStats') or {}).get('total') or 0
+            if len(items) < 50 or offset + 50 >= total:
+                break
+        return out
+    return {'search': search, 'all': True}
+
+
+def zhiye(tenant):
+    """北森招聘官网（*.zhiye.com）。"""
+    base = 'https://%s.zhiye.com' % tenant
+
+    def search(s, kw, company):
+        out = []
+        for page in range(12):
+            d = s.call(base + '/api/Jobad/GetJobAdPageList',
+                       {'PageIndex': page, 'PageSize': 50, 'KeyWords': kw, 'SpecialType': 0, 'PortalId': ''},
+                       {'Origin': base, 'Referer': base + '/social/jobs'})
+            if d.get('Code') != 200:
+                raise RuntimeError(d.get('Message') or '请求失败')
+            items = d.get('Data') or []
+            for x in items:
+                out.append(job(company, x['Id'], x.get('JobAdName'), base + '/social/detail?jobAdId=' + x['Id'],
+                               x.get('LocNames') or [], x.get('Duty'), x.get('Require'), x.get('ChangeDate') or '',
+                               x.get('Category') or '', x.get('Kind') or ''))
+            if len(items) < 50 or (page + 1) * 50 >= (d.get('Count') or 0):
+                break
+        return out
+    return {'search': search, 'all': True}
+
+
+def fs(slug, path, fetch_all=True):
+    base = 'https://%s.jobs.feishu.cn' % slug
+    return feishu(base, path, 'saas-career', 6, base + '/' + path + '/position/{id}/detail', fetch_all)
+
+
+BIG, AI, ROBOT, AUTO = '大厂', 'AI 大模型', '具身智能', '自动驾驶'
 SOURCES = {
+    # 大厂
     'bytedance': ('字节跳动', feishu('https://jobs.bytedance.com', 'society', 'office', 2,
-                                    'https://jobs.bytedance.com/experienced/position/{id}/detail')),
-    'alibaba': ('阿里巴巴', alibaba_like('https://talent.alibaba.com', 'https://talent.alibaba.com/off-campus/position-detail?lang=zh&positionId=')),
-    'amap': ('高德地图', alibaba_like('https://talent.amap.com', 'https://talent.amap.com/off-campus/position-detail?lang=zh&positionId=')),
-    'ant': ('蚂蚁集团', ant()),
-    'meituan': ('美团', meituan()),
-    'baidu': ('百度', baidu()),
-    'netease': ('网易', netease()),
-    'xiaohongshu': ('小红书', xiaohongshu()),
+                                    'https://jobs.bytedance.com/experienced/position/{id}/detail'), BIG),
+    'alibaba': ('阿里巴巴', alibaba_like('https://talent.alibaba.com', 'https://talent.alibaba.com/off-campus/position-detail?lang=zh&positionId='), BIG),
+    'amap': ('高德地图', alibaba_like('https://talent.amap.com', 'https://talent.amap.com/off-campus/position-detail?lang=zh&positionId='), BIG),
+    'ant': ('蚂蚁集团', ant(), BIG),
+    'meituan': ('美团', meituan(), BIG),
+    'baidu': ('百度', baidu(), BIG),
+    'netease': ('网易', netease(), BIG),
+    'xiaohongshu': ('小红书', xiaohongshu(), BIG),
     'xiaomi': ('小米', feishu('https://xiaomi.jobs.f.mioffice.cn', 'index', 'saas-career', 6,
-                             'https://xiaomi.jobs.f.mioffice.cn/index/position/{id}/detail')),
-    'nio': ('蔚来', feishu('https://nio.jobs.feishu.cn', 'index', 'saas-career', 6, 'https://nio.jobs.feishu.cn/index/position/{id}/detail')),
-    'xpeng': ('小鹏汽车', feishu('https://xiaopeng.jobs.feishu.cn', 'index', 'saas-career', 6,
-                             'https://xiaopeng.jobs.feishu.cn/index/position/{id}/detail')),
-    'lixiang': ('理想汽车', feishu('https://li.jobs.feishu.cn', 'index', 'saas-career', 6, 'https://li.jobs.feishu.cn/index/position/{id}/detail')),
-    'tencent': ('腾讯', tencent()),
+                             'https://xiaomi.jobs.f.mioffice.cn/index/position/{id}/detail'), BIG),
+    'tencent': ('腾讯', tencent(), BIG),
+    # 新能源车（智驾）
+    'nio': ('蔚来', fs('nio', 'index', False), AUTO),
+    'xpeng': ('小鹏汽车', fs('xiaopeng', 'index', False), AUTO),
+    'lixiang': ('理想汽车', fs('li', 'index', False), AUTO),
+    # AI 大模型
+    'moonshot': ('月之暗面', moka('moonshot', 148506), AI),
+    'stepfun': ('阶跃星辰', moka('step', 94904), AI),
+    'deepseek': ('DeepSeek', moka('high-flyer', 140576), AI),
+    'minimax': ('MiniMax', fs('vrfi1sk8a0', 'index'), AI),
+    'modelbest': ('面壁智能', fs('modelbest', 'career'), AI),
+    'shengshu': ('生数科技', fs('shengshu', 'index'), AI),
+    '01ai': ('零一万物', fs('01ai', 'index'), AI),
+    'baichuan': ('百川智能', fs('cq6qe6bvfr6', 'baichuanzhaopin'), AI),
+    # 具身智能
+    'agibot': ('智元机器人', fs('agirobot', 'socialrecruitment'), ROBOT),
+    'unitree': ('宇树科技', zhiye('unitree'), ROBOT),
+    'galbot': ('银河通用', moka('yinhetongyong', 165929), ROBOT),
+    'galaxea': ('星海图', zhiye('galaxea'), ROBOT),
+    'limx': ('逐际动力', fs('cwjgfm21di', 'index'), ROBOT),
+    'robotera': ('星动纪元', fs('k0fqxcszc9', 'index'), ROBOT),
+    'x2robot': ('自变量机器人', fs('x2-robot', 'index'), ROBOT),
+    'paxini': ('帕西尼', zhiye('paxini'), ROBOT),
+    # 自动驾驶
+    'momenta': ('Momenta', fs('momenta', 'talent'), AUTO),
+    'ponyai': ('小马智行', fs('ponyai', 'ponyai'), AUTO),
 }
 
 
@@ -409,14 +528,14 @@ def dedupe(jobs):
 
 
 def crawl(key, keywords, rules, cap, log):
-    company, ad = SOURCES[key]
+    company, ad, group = SOURCES[key]
     s = Session()
     t0 = time.time()
     try:
         if 'setup' in ad:
             ad['setup'](s)
         seen, errors = {}, []
-        for kw in keywords:
+        for kw in ([''] if ad.get('all') else keywords):
             try:
                 for j in ad['search'](s, kw, company):
                     seen.setdefault(j['id'], j)
@@ -443,13 +562,14 @@ def crawl(key, keywords, rules, cap, log):
             j.pop('_rank', None)
             j['company'] = company
             j['source'] = key
+            j['group'] = group
         log('%-12s %-6s 抓到 %4d 个，保留 %3d 个，%.0f 秒%s' % (key, company, len(seen), len(kept), time.time() - t0,
                                                      '（%d 个关键词出错）' % len(errors) if errors else ''))
-        return {'id': key, 'name': company, 'ok': True, 'fetched': len(seen), 'count': len(kept),
+        return {'id': key, 'name': company, 'group': group, 'ok': True, 'fetched': len(seen), 'count': len(kept),
                 'errors': errors[:3]}, kept
     except Exception as e:
         log('%-12s %-6s 失败：%s' % (key, company, e))
-        return {'id': key, 'name': company, 'ok': False, 'count': 0, 'error': str(e)[:200]}, []
+        return {'id': key, 'name': company, 'group': group, 'ok': False, 'count': 0, 'error': str(e)[:200]}, []
 
 
 def main(argv=None):

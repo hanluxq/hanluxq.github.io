@@ -39,6 +39,7 @@
         <select id="r-sort" aria-label="排序"><option value="fit">按匹配度</option><option value="new">按发现时间</option></select>
         <label class="inline"><input type="checkbox" id="r-new">只看新岗位</label>
       </div>
+      <div class="filters" id="rec-groups"></div>
       <div class="filters" id="rec-tracks"></div>
       <div class="filters" id="rec-cities"></div>
       <div class="rec-head"><span id="rec-count" class="muted"></span><button class="b small" type="button" id="r-all">选中本页</button><button class="b small" type="button" data-act="rec-unhide" id="rec-unhide">恢复隐藏的岗位</button></div>
@@ -73,7 +74,7 @@
     </div>
     <div class="empty" id="empty">
       <h2>岗位池还是空的</h2>
-      <p>大部分岗位不用手动录入：“推荐岗位”每天自动从 12 家公司官网抓取，并按你的简历排好序，勾选后一键加入。没有公开接口的公司（快手、京东、滴滴、大模型公司等）可以从公司库添加，HR 邮箱和内推可以批量导入。</p>
+      <p>大部分岗位不用手动录入：“推荐岗位”每天自动从大厂和 AI、具身智能、自动驾驶独角兽的官网抓取，并按你的简历排好序，勾选后一键加入。没有公开接口的公司（快手、京东、智谱、傅利叶、地平线等）可以从公司库添加，HR 邮箱和内推可以批量导入。</p>
       <div class="toolbar"><button class="b primary" data-act="to-rec">去看推荐岗位</button><button class="b" data-act="lib">从公司库添加</button><button class="b" data-act="add">贴 JD 新建</button><button class="b" data-act="import">从表格批量导入</button></div>
       <ol class="steps"><li>在推荐岗位里挑，或手动添加</li><li>勾选岗位，一次生成全部投递材料</li><li>邮件交给脚本批量发；官网和招聘 App 逐个打开投递</li><li>在“跟进”里看进展，到期提醒你催一下</li></ol>
     </div>
