@@ -13,6 +13,10 @@
     "基础架构",
     "高并发"
   ],
+  "cities": [
+    "北京"
+  ],
+  "keep_unknown_city": true,
   "sources": {
     "bytedance": true,
     "alibaba": true,

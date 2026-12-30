@@ -423,6 +423,17 @@ def moka(org, site):
     return {'search': search, 'all': True}
 
 
+def zhiye_city(name):
+    """'北京市·海淀区' -> 北京，'浙江省·杭州市' -> 杭州市"""
+    parts = [p.strip() for p in re.split(r'[·\-/]', name or '') if p.strip()]
+    if not parts:
+        return ''
+    first = re.sub(r'市$', '', parts[0])
+    if first in MUNICIPALITIES or len(parts) == 1:
+        return first
+    return parts[1]
+
+
 def zhiye(tenant):
     """北森招聘官网（*.zhiye.com）。"""
     base = 'https://%s.zhiye.com' % tenant
@@ -431,14 +442,15 @@ def zhiye(tenant):
         out = []
         for page in range(12):
             d = s.call(base + '/api/Jobad/GetJobAdPageList',
-                       {'PageIndex': page, 'PageSize': 50, 'KeyWords': kw, 'SpecialType': 0, 'PortalId': ''},
+                       {'PageIndex': page, 'PageSize': 50, 'KeyWords': kw, 'SpecialType': 0, 'PortalId': '',
+                        'DisplayFields': ['Category', 'Kind', 'LocId', 'LocNames']},  # 要带 LocId 才会返回城市
                        {'Origin': base, 'Referer': base + '/social/jobs'})
             if d.get('Code') != 200:
                 raise RuntimeError(d.get('Message') or '请求失败')
             items = d.get('Data') or []
             for x in items:
                 out.append(job(company, x['Id'], x.get('JobAdName'), base + '/social/detail?jobAdId=' + x['Id'],
-                               x.get('LocNames') or [], x.get('Duty'), x.get('Require'), x.get('ChangeDate') or '',
+                               [zhiye_city(n) for n in (x.get('LocNames') or [])], x.get('Duty'), x.get('Require'), x.get('ChangeDate') or '',
                                x.get('Category') or '', x.get('Kind') or ''))
             if len(items) < 50 or (page + 1) * 50 >= (d.get('Count') or 0):
                 break
@@ -551,6 +563,16 @@ class Rules:
         self.require_title = re.compile(cfg['require_title'], re.I)
         self.require_text = re.compile(cfg['require_text'], re.I)
         self.rank = [(re.compile(p, re.I), w) for p, w in cfg['rank_terms']]
+        self.cities = cfg.get('cities') or []
+        self.keep_unknown_city = cfg.get('keep_unknown_city', True)
+
+    def in_city(self, j):
+        """只保留目标城市的岗位；有的招聘系统不给城市，这类岗位按配置决定是否保留。"""
+        if not self.cities:
+            return True
+        if not j['cities']:
+            return self.keep_unknown_city
+        return any(c.startswith(t) for c in j['cities'] for t in self.cities)
 
     def keep(self, j):
         if self.exclude_title.search(j['title']) or (j['kind'] and self.exclude_kind.search(j['kind'])):
@@ -594,7 +616,7 @@ def crawl(key, keywords, rules, cap, log):
             time.sleep(ad.get('pause', 0.3))
         if not seen and errors:
             raise RuntimeError(errors[0])
-        kept = dedupe(j for j in seen.values() if rules.keep(j))
+        kept = dedupe(j for j in seen.values() if rules.keep(j) and rules.in_city(j))
         if 'detail' in ad:  # 列表里没有 JD 的，只对标题过关的补详情
             for j in kept:
                 try:
@@ -602,7 +624,7 @@ def crawl(key, keywords, rules, cap, log):
                 except Exception as e:
                     errors.append('详情 %s：%s' % (j['id'], e))
                 time.sleep(0.2)
-            kept = [j for j in kept if rules.keep(j)]
+            kept = [j for j in kept if rules.keep(j) and rules.in_city(j)]
         for j in kept:
             j.pop('_raw_id', None)
             j['_rank'] = rules.score(j)
@@ -651,7 +673,7 @@ def main(argv=None):
         for f in futs:
             src, got = f.result()
             if not src['ok']:
-                old = [j for j in prev_jobs.values() if j.get('source') == src['id']]
+                old = [j for j in prev_jobs.values() if j.get('source') == src['id'] and rules.in_city(j)]
                 if old:
                     src['stale'] = True
                     src['count'] = len(old)
@@ -662,6 +684,7 @@ def main(argv=None):
         j['first_seen'] = prev_jobs.get(j['id'], {}).get('first_seen') or today
 
     out = {'version': 1, 'generated': datetime.now(CST).isoformat(timespec='seconds'), 'keywords': cfg['keywords'],
+           'cities': rules.cities,
            'sources': sources, 'jobs': jobs}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

@@ -202,6 +202,25 @@ class FetchJobs(unittest.TestCase):
         self.assertEqual(got[0]['cities'], ['北京', '上海'])
         self.assertEqual(got[0]['updated'], '2026-02-01')
 
+    def test_zhiye_city(self):
+        self.assertEqual(fj.zhiye_city('北京市·海淀区'), '北京')
+        self.assertEqual(fj.zhiye_city('浙江省·杭州市'), '杭州市')
+        self.assertEqual(fj.zhiye_city('上海市'), '上海')
+        self.assertEqual(fj.zhiye_city(''), '')
+
+    def test_city_filter(self):
+        cfg = json.loads((ROOT / 'apply' / 'jobs.config.json').read_text(encoding='utf-8'))
+        cfg['cities'], cfg['keep_unknown_city'] = ['北京'], True
+        r = fj.Rules(cfg)
+        self.assertTrue(r.in_city({'cities': ['上海', '北京']}))
+        self.assertTrue(r.in_city({'cities': ['北京-海淀区']}))
+        self.assertFalse(r.in_city({'cities': ['深圳', '杭州']}))
+        self.assertTrue(r.in_city({'cities': []}))
+        cfg['keep_unknown_city'] = False
+        self.assertFalse(fj.Rules(cfg).in_city({'cities': []}))
+        cfg['cities'] = []
+        self.assertTrue(fj.Rules(cfg).in_city({'cities': ['深圳']}))
+
     def test_rules(self):
         cfg = json.loads((ROOT / 'apply' / 'jobs.config.json').read_text(encoding='utf-8'))
         r = fj.Rules(cfg)

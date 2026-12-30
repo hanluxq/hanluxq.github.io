@@ -419,6 +419,7 @@
 
   // ---------- 推荐岗位 ----------
   const REC = JOBS && Array.isArray(JOBS.jobs) ? JOBS.jobs : [];
+  const CITY_LOCK = (JOBS && JOBS.cities) || [];  // 抓取时已按城市过滤（apply/jobs.config.json 的 cities）
   const recSel = new Set();
   let recLimit = 30, recCache = null, recCacheBranch = null;
   const baseline = REC.reduce((m, r) => (!m || r.first_seen < m ? r.first_seen : m), '');
@@ -448,7 +449,7 @@
     const list = scored().filter(({ r, a }) => !hidden.has(r.id) &&
       (P.group === 'all' || r.group === P.group) &&
       (!P.company || r.company === P.company) &&
-      (!P.cities.length || !r.cities.length || r.cities.some(c => P.cities.includes(c))) &&
+      (CITY_LOCK.length || !P.cities.length || !r.cities.length || r.cities.some(c => P.cities.includes(c))) &&
       (P.track === 'all' || a.focus === P.track) &&
       (!P.onlyNew || isNew(r)) &&
       (!q || (r.title + ' ' + r.company + ' ' + r.cities.join(' ') + ' ' + r.dept + ' ' + r.jd).toLowerCase().includes(q)));
@@ -471,7 +472,7 @@
     const P = S.prefs, src = JOBS.sources || [], ok = src.filter(s => s.ok);
     const failed = src.filter(s => !s.ok);
     $('#rec-status').innerHTML = '每天自动从 <b>' + ok.length + '</b> 个招聘渠道抓取社招岗位（覆盖 <b>' + new Set(REC.map(r => r.company)).size + '</b> 家公司），上次更新 ' + esc(when2(JOBS.generated)) +
-      '。按简历分支 <b>' + esc(branchOf(null)) + '</b> 计算匹配度。' + (failed.length ? ' <span class="warn-text">' + failed.map(s => esc(s.name)).join('、') + ' 这次没抓到' + (failed.some(s => s.stale) ? '，沿用上次的数据' : '') + '。</span>' : '');
+      '。' + (CITY_LOCK.length ? '只收录<b>' + esc(CITY_LOCK.join('、')) + '</b>的岗位（有 ' + REC.filter(r => !r.cities.length).length + ' 个招聘页没写城市，也保留了）。' : '') + '按简历分支 <b>' + esc(branchOf(null)) + '</b> 计算匹配度。' + (failed.length ? ' <span class="warn-text">' + failed.map(s => esc(s.name)).join('、') + ' 这次没抓到' + (failed.some(s => s.stale) ? '，沿用上次的数据' : '') + '。</span>' : '');
     $('#rec-sources').innerHTML = src.map(s => '<li>' + esc(s.name) + '：' + (s.ok ? s.count + ' 个' + (s.fetched ? '（抓到 ' + s.fetched + ' 个，过滤后保留）' : '') : '失败' + (s.stale ? '，沿用上次 ' + s.count + ' 个' : '') + '，' + esc(s.error || '')) + '</li>').join('') +
       '<li>关键词：' + esc((JOBS.keywords || []).join('、')) + '。改 apply/jobs.config.json 可以调整关键词、公司和过滤规则。</li>';
     const companies = {}, cities = {};
@@ -479,6 +480,7 @@
     $('#rc').innerHTML = '<option value="">全部公司（' + REC.length + '）</option>' + Object.keys(companies).filter(c => P.group === 'all' || REC.some(r => r.company === c && r.group === P.group)).sort((a, b) => companies[b] - companies[a]).map(c => '<option value="' + esc(c) + '"' + (P.company === c ? ' selected' : '') + '>' + esc(c) + '（' + companies[c] + '）</option>').join('');
     const topCities = Object.keys(cities).sort((a, b) => cities[b] - cities[a]).slice(0, 8);
     P.cities.forEach(c => { if (!topCities.includes(c)) topCities.push(c); });
+    $('#rec-cities').hidden = CITY_LOCK.length > 0;
     $('#rec-cities').innerHTML = '<button class="chip" data-city="" aria-pressed="' + !P.cities.length + '">不限城市</button>' + topCities.map(c => '<button class="chip" data-city="' + esc(c) + '" aria-pressed="' + P.cities.includes(c) + '">' + esc(c) + '</button>').join('');
     const groups = {};
     REC.forEach(r => { if (r.group) groups[r.group] = (groups[r.group] || 0) + 1; });
