@@ -4,13 +4,13 @@
 
 ## 目录
 
-- `index.html` / `style.css` / `main.js`：主页。首屏路网可点击，路线由页面内的 A* 实时计算
+- `index.html` / `style.css` / `main.js`：主页，内容与简历一致；顶部导航有投递工作台入口
 - `resume.pdf`：简历，更新时直接替换同名文件（源码在私有仓库 `resume`）
-- `apply/`：投递工作台（不对外链接，`robots.txt` 已禁止收录）
+- `apply/`：投递工作台（`robots.txt` 已禁止搜索引擎收录）
 - `tools/fetch_jobs.py`：从 12 家公司官网抓取社招岗位；`tools/resume_sync.py`：同步私有简历仓库
 - `resume.config.json`：主页公开哪个简历分支；`resume/branches.json`：各分支的提交信息和技能标签（自动生成）
 - `tests/`：`python3 -m unittest discover -s tests`
-- `aim-trainer/`：鼠标定位训练游戏（原首页）
+- `aim-trainer/`：原首页的小游戏，首页不再链接
 
 ## 按方向投递
 

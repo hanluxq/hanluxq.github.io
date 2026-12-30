@@ -2,15 +2,8 @@
 /* 1. ?focus=ai / ?focus=search：投递不同方向时，把对应经历排到最前 */
 (function () {
   var focus = new URLSearchParams(location.search).get('focus');
-  var leads = {
-    ai: '在腾讯地图做导航后端，同时把 MCP Server、上下文工程和领域 Skill 落到日常研发里。',
-    search: '在腾讯地图做搜索召回引擎，也负责承载它的高并发服务和数据管道。'
-  };
-  var el = document.querySelector('[data-track="' + (leads[focus] ? focus : 'none') + '"]');
-  if (el) {
-    el.parentNode.prepend(el);
-    document.getElementById('lead').textContent = leads[focus];
-  }
+  var el = document.querySelector('[data-track="' + focus + '"]');
+  if (focus && el) el.parentNode.prepend(el);
   var phone = document.getElementById('phone');
   phone.addEventListener('click', function () {
     var n = ['132', '7319', '9712'];
@@ -22,10 +15,9 @@
   });
 })();
 
-/* 2. 首屏路网：带道路等级的随机平面路网 + A* */
+/* 2. 首屏背景：随机路网上用 A* 规划一条路线，只做装饰 */
 (function () {
   var cv = document.getElementById('map'), ctx = cv.getContext('2d');
-  var status = document.getElementById('map-status');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var W, H, nodes, edges, adj, src, dst, route, explored, anim = 0, raf = 0, small;
   var SPEED = [1, 1.6, 2.4];            // 支路 / 主路 / 快速路 的相对速度
@@ -95,11 +87,7 @@
     var r = search(false);
     explored = r.order; route = r.path;
     if (route.length) {
-      var more = Math.round((r.cost / search(true).cost - 1) * 100);
-      status.textContent = '经过 ' + (route.length - 1) + ' 段路，搜索了 ' + (r.order.length + 1) + ' / ' + nodes.length + ' 个路口' +
-        (more > 0 ? '，绕行多花 ' + more + '% 时间' : '');
     } else {
-      status.textContent = '终点不可达，恢复一段路试试';
     }
     anim = still ? 1 : 0;
     cancelAnimationFrame(raf);
@@ -175,32 +163,6 @@
     build(); plan();
   }
 
-  cv.addEventListener('click', function (ev) {
-    var b = cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
-    var i = nearest(x, y);
-    if (Math.hypot(nodes[i].x - x, nodes[i].y - y) < 20) { if (i !== src) { dst = i; plan(); } return; }
-    var hit = null, hd = 14;
-    edges.forEach(function (e) {
-      var a = nodes[e.a], c = nodes[e.b], t = ((x - a.x) * (c.x - a.x) + (y - a.y) * (c.y - a.y)) / (e.len * e.len);
-      t = Math.max(0, Math.min(1, t));
-      var d = Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y);
-      if (d < hd) { hd = d; hit = e; }
-    });
-    if (hit) { hit.closed = !hit.closed; plan(); }
-  });
-  document.getElementById('m-dest').addEventListener('click', function () {
-    var x0 = small ? 0.08 : 0.52, i, tries = 0;
-    do { i = nearest(W * (x0 + Math.random() * (0.95 - x0)), H * (0.08 + Math.random() * (small ? 0.84 : 0.55))); }
-    while ((i === src || i === dst) && ++tries < 30);
-    dst = i; plan();
-  });
-  document.getElementById('m-close').addEventListener('click', function () {
-    if (route.length < 2) return;
-    var k = Math.floor((route.length - 1) / 2), a = route[k], b = route[k + 1];
-    edges.forEach(function (e) { if ((e.a === a && e.b === b) || (e.a === b && e.b === a)) e.closed = true; });
-    plan();
-  });
-  document.getElementById('m-reset').addEventListener('click', function () { build(); plan(); });
   addEventListener('resize', resize);
   resize();
 })();

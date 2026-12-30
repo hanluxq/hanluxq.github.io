@@ -23,33 +23,32 @@
 <header class="top">
   <a class="brand" href="#top">韩璐</a>
   <nav aria-label="页面导航">
-    <a href="#work">工作</a><a href="#papers">专利与论文</a><a href="#projects">个人项目</a><a href="#contact">联系</a>
+    <a href="#about">概述</a><a href="#work">工作</a><a href="#papers">学术成果</a><a href="#contact">联系</a><a class="nav-tool" href="apply/">投递工作台</a>
   </nav>
 </header>
 
 <main id="top">
 <section class="hero" aria-label="简介">
   <div class="map-wrap">
-    <canvas id="map" aria-label="可交互的路网示意图：点击路口更换终点，点击道路可封路并重新规划"></canvas>
+    <canvas id="map" aria-hidden="true"></canvas>
   </div>
   <div class="sign">
     <h1>韩璐</h1>
     <p class="role">C++ 后端开发工程师</p>
-    <p class="lead" id="lead">在腾讯地图做导航后端：一条主线是高并发服务架构，另一条是搜索召回引擎。</p>
+    <p class="lead">硕士毕业于北京工业大学，现就职于腾讯，从事 C++ 后端开发。</p>
     <div class="actions">
       <a class="btn solid" href="resume.pdf">查看简历 PDF</a>
       <a class="btn" href="mailto:935088241@qq.com">写邮件</a>
       <a class="btn" href="https://github.com/hanluxq">GitHub</a>
     </div>
   </div>
-  <div class="map-panel">
-    <p id="map-status" aria-live="polite">正在规划路线</p>
-    <div class="map-tools">
-      <button id="m-dest" type="button">换个终点</button>
-      <button id="m-close" type="button">封掉一段路</button>
-      <button id="m-reset" type="button">恢复</button>
-    </div>
-    <p class="map-hint">点路口改终点，点道路封路。路线由页面内的 A* 实时计算。</p>
+</section>
+
+<section id="about" class="wrap">
+  <div class="sec-head"><h2>个人概述</h2></div>
+  <div class="about">
+    <p>硕士毕业于北京工业大学，现就职于腾讯从事 C++ 后端开发，独立负责高并发服务架构与搜索召回引擎两条主线：架构侧 Owner 核心调度网关与海量日志数据管道（日均 10 亿条、峰值 1.9 万 QPS、115 TB 原始数据，COS / HDFS 双写，机器成本 −89%）；引擎侧主导多个在线召回系统设计与上线，并推动 AI 工程化与研发效能落地。</p>
+    <p>期望从事 C++ 后台开发或 AI 工程化方向工作。</p>
   </div>
 </section>
 
@@ -125,7 +124,7 @@
 </section>
 
 <section id="papers" class="wrap">
-  <div class="sec-head"><h2>专利与论文</h2></div>
+  <div class="sec-head"><h2>学术成果</h2></div>
   <ul class="pubs">
     <li><span class="kind">论文</span><div><a href="https://ieeexplore.ieee.org/document/10260874">Improving Requirements Classification Models Based on Explainable Requirements Concerns</a><p><strong>Lu Han</strong>, QiXiang Zhou, Tong Li。IEEE REW 2023。<a href="https://github.com/hanluxq/modelEvolution">代码</a></p></div></li>
     <li><span class="kind">论文</span><div><a href="https://ieeexplore.ieee.org/document/10196856">Dealing with Explainability Requirements for Machine Learning Systems</a><p>Tong Li, <strong>Lu Han</strong>。IEEE COMPSAC 2023。</p></div></li>
@@ -135,14 +134,6 @@
   </ul>
 </section>
 
-<section id="projects" class="wrap">
-  <div class="sec-head"><h2>个人项目</h2></div>
-  <div class="projects">
-    <a class="proj" href="aim-trainer/"><h3>Aim Trainer</h3><p>单文件、零依赖的鼠标定位训练游戏。requestAnimationFrame 游戏循环，Web Audio 程序化音效。</p><span>打开游戏</span></a>
-    <a class="proj" href="https://hanluxq.github.io/travel-planner/"><h3>旅行规划器</h3><p>基于腾讯地图实时 POI 搜索，覆盖 32 个城市，按天数和预算生成每日行程。</p><span>在线使用</span></a>
-    <a class="proj" href="https://github.com/hanluxq/cpp-interview-guide"><h3>C++ 面试指南</h3><p>整理 C++ 高频考点和算法模板，HTML 页面，可离线翻阅。</p><span>查看仓库</span></a>
-  </div>
-</section>
 
 <section class="wrap two">
   <div>
